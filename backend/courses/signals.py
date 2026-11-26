@@ -1,0 +1,44 @@
+"""
+Signals for Courses app.
+"""
+
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
+
+from .models import Course, Module, Lesson, UserProgress, CourseEnrollment
+
+
+@receiver(post_save, sender=Lesson)
+@receiver(post_delete, sender=Lesson)
+def update_course_counts(sender, instance, **kwargs):
+    """Update course lesson counts when lessons are added/removed."""
+    if hasattr(instance, 'module') and instance.module and instance.module.course:
+        instance.module.course.update_counts()
+
+
+@receiver(post_save, sender=Module)
+@receiver(post_delete, sender=Module)
+def update_course_counts_from_module(sender, instance, **kwargs):
+    """Update course counts when modules are added/removed."""
+    if instance.course:
+        instance.course.update_counts()
+
+
+@receiver(post_save, sender=UserProgress)
+def update_enrollment_progress(sender, instance, **kwargs):
+    """Update enrollment progress when user progress changes."""
+    enrollment = CourseEnrollment.objects.filter(
+        user=instance.user,
+        course=instance.lesson.module.course
+    ).first()
+    
+    if enrollment:
+        enrollment.update_progress()
+
+
+@receiver(post_save, sender=CourseEnrollment)
+def set_enrollment_totals(sender, instance, created, **kwargs):
+    """Set initial totals when enrollment is created."""
+    if created:
+        instance.total_lessons = instance.course.total_lessons
+        instance.save(update_fields=['total_lessons'])

@@ -1,0 +1,746 @@
+'use client'
+
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { Button } from '../../components/ui/Button'
+import { Progress } from '../../components/ui/Progress'
+import { Card } from '../../components/ui/Card'
+import { Badge } from '../../components/ui/Badge'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
+import { CourseSidebar } from '../../components/layout/CourseSidebar'
+import { MainLayout } from '../../components/layout'
+import { api, queryKeys } from '../../services/api'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAuthStore, usePlayerStore, useCoursePlayerStore } from '../../store'
+import {
+  PlayCircle,
+  CheckCircle,
+  FileText,
+  ChevronRight,
+  Download,
+  ArrowLeft,
+  HelpCircle,
+  Lock,
+  Award,
+} from 'lucide-react'
+import { formatDuration, formatDurationShort, cn } from '../../lib/utils'
+import toast from 'react-hot-toast'
+
+import videojs from 'video.js'
+import Player from 'video.js/dist/types/player'
+import 'video.js/dist/video-js.css'
+import '@videojs/http-streaming'
+
+interface Lesson {
+  id: number
+  title: string
+  slug: string
+  order: number
+  duration_seconds: number
+  is_preview: boolean
+  is_published: boolean
+  is_accessible?: boolean
+  hls_playlist_path: string
+  poster_image_url: string
+  code_snippets: any[]
+  resources: any[]
+  notes: string
+  quiz_id?: number | null
+  quiz_title?: string | null
+  module?: {
+    id: number
+    title: string
+    order: number
+  }
+  module_title?: string
+  progress?: {
+    completed: boolean
+    completion_percentage: number
+    last_position_seconds: number
+  }
+}
+
+export function CoursePlayerPage() {
+  const { slug } = useParams<{ slug: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const initialLessonId = searchParams.get('lesson') ? parseInt(searchParams.get('lesson')!, 10) : null
+
+  const { user, hasActiveSubscription } = useAuthStore()
+  const isAdmin = user?.role === 'admin'
+  const canAccessPaid = hasActiveSubscription || isAdmin
+
+  const {
+    currentTime,
+    setCurrentLesson,
+    setPlaying,
+    setCurrentTime,
+    setDuration,
+    setVolume,
+    setPlaybackRate,
+    setFullscreen,
+    setPiP,
+  } = usePlayerStore()
+
+  const {
+    completedLessons,
+    markLessonComplete,
+    setCurrentLesson: setSidebarLesson,
+    expandedModules,
+    toggleModule,
+  } = useCoursePlayerStore()
+
+  const [course, setCourse] = useState<any>(null)
+  const [modules, setModules] = useState<any[]>([])
+  const [currentLesson, setCurrentLessonState] = useState<Lesson | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [streamError, setStreamError] = useState<string | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [markingComplete, setMarkingComplete] = useState(false)
+
+  // Quiz state
+  const [quizData, setQuizData] = useState<any>(null)
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({})
+  const [quizResult, setQuizResult] = useState<any>(null)
+  const [quizLoading, setQuizLoading] = useState(false)
+
+  const playerRef = useRef<Player | null>(null)
+  const videoContainerRef = useRef<HTMLDivElement>(null)
+  const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const lastHeartbeatTime = useRef(0)
+
+  // Fetch course and curriculum
+  useEffect(() => {
+    const fetchCourseData = async () => {
+      if (!slug) return
+      setLoading(true)
+      try {
+        const [courseRes, curriculumRes] = await Promise.all([
+          api.getCourse(slug),
+          api.getCourseCurriculum(slug),
+        ])
+        const resolvedCourse = courseRes?.data || (courseRes?.id ? courseRes : null)
+        const resolvedModules = curriculumRes?.data || resolvedCourse?.modules || []
+        setCourse(resolvedCourse)
+        setModules(resolvedModules)
+
+        if (resolvedModules.length > 0 && expandedModules.size === 0) {
+          resolvedModules.forEach((m: any) => toggleModule(m.id))
+        }
+      } catch {
+        toast.error('Failed to load course')
+        navigate('/courses')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchCourseData()
+  }, [slug, navigate])
+
+  const startHeartbeat = useCallback((lessonId: number) => {
+    if (heartbeatRef.current) clearInterval(heartbeatRef.current)
+    lastHeartbeatTime.current = Date.now()
+
+    const sendHeartbeat = async () => {
+      if (playerRef.current && !playerRef.current.paused()) {
+        const position = Math.floor(playerRef.current.currentTime() || 0)
+        const delta = Math.min(Math.floor((Date.now() - lastHeartbeatTime.current) / 1000), 15)
+        lastHeartbeatTime.current = Date.now()
+        try {
+          await api.updatePlaybackProgress(lessonId, position, delta)
+        } catch {
+          // Ignore intermittent network errors
+        }
+      }
+    }
+
+    heartbeatRef.current = setInterval(sendHeartbeat, 10000)
+  }, [])
+
+  const handleLessonEnded = useCallback(async (lessonId: number) => {
+    try {
+      await api.markLessonComplete(lessonId)
+      markLessonComplete(lessonId)
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
+      toast.success('Lesson completed!')
+    } catch {
+      // ignore
+    }
+  }, [markLessonComplete, queryClient])
+
+  const initializePlayer = useCallback(
+    (src: string, streamType: string, lessonId: number, poster?: string) => {
+      if (!videoContainerRef.current) return
+
+      if (playerRef.current) {
+        playerRef.current.dispose()
+        playerRef.current = null
+      }
+
+      const videoEl = document.createElement('video-js')
+      videoEl.className = 'vjs-big-play-centered vjs-16-9'
+      videoEl.setAttribute('controls', 'true')
+      videoEl.setAttribute('preload', 'metadata')
+      if (poster) videoEl.setAttribute('poster', poster)
+      videoContainerRef.current.innerHTML = ''
+      videoContainerRef.current.appendChild(videoEl)
+
+      const resolvedType = streamType || (src.endsWith('.m3u8') ? 'application/x-mpegURL' : 'video/mp4')
+
+      const player = videojs(videoEl, {
+        html5: { vhs: { overrideNative: true } },
+        sources: [{ src, type: resolvedType }],
+        playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
+        responsive: true,
+        fluid: true,
+      })
+
+      playerRef.current = player
+      player.on('loadedmetadata', () => setDuration(player.duration() || 0))
+      player.on('timeupdate', () => setCurrentTime(player.currentTime() || 0))
+      player.on('play', () => setPlaying(true))
+      player.on('pause', () => setPlaying(false))
+      player.on('ended', () => handleLessonEnded(lessonId))
+      player.on('ratechange', () => setPlaybackRate(player.playbackRate() || 1))
+      player.on('volumechange', () => setVolume(player.volume() || 1))
+      player.on('fullscreenchange', () => setFullscreen(!!player.isFullscreen()))
+      player.on('enterpictureinpicture', () => setPiP(true))
+      player.on('leavepictureinpicture', () => setPiP(false))
+      player.on('error', () => {
+        const err = player.error()
+        setStreamError(err?.message || 'Unable to stream video in offline mode. Notes, code, and quizzes remain available below.')
+      })
+
+      startHeartbeat(lessonId)
+    },
+    [setDuration, setCurrentTime, setPlaying, setPlaybackRate, setVolume, setFullscreen, setPiP, handleLessonEnded, startHeartbeat]
+  )
+
+  const loadLesson = useCallback(
+    async (lesson: Lesson) => {
+      if (!lesson.is_published) return
+      const canAccess = lesson.is_accessible ?? (lesson.is_preview || canAccessPaid)
+      if (!canAccess) {
+        toast.error('Active subscription required to unlock this lesson')
+        return
+      }
+
+      setCurrentLessonState(lesson)
+      setCurrentLesson(lesson.id)
+      setSidebarLesson(lesson.id)
+      setStreamError(null)
+      setQuizData(null)
+      setQuizAnswers({})
+      setQuizResult(null)
+      setSearchParams({ lesson: String(lesson.id) }, { replace: true })
+
+      try {
+        const response = await api.getLessonStreamUrl(lesson.id)
+        if (response.success && response.data?.stream_url) {
+          initializePlayer(
+            response.data.stream_url,
+            response.data.stream_type,
+            lesson.id,
+            lesson.poster_image_url
+          )
+        } else {
+          setStreamError('Video stream not available yet. Notes & quizzes are ready below.')
+        }
+      } catch (err: any) {
+        const msg = err?.response?.data?.error?.message || 'Subscription required or video unavailable.'
+        setStreamError(msg)
+      }
+    },
+    [canAccessPaid, setCurrentLesson, setSidebarLesson, setSearchParams, initializePlayer]
+  )
+
+  // Initial lesson selection once curriculum loads
+  useEffect(() => {
+    if (!modules.length || loading || currentLesson) return
+
+    let target: Lesson | null = null
+    if (initialLessonId) {
+      target = findLessonById(modules, initialLessonId)
+    }
+    if (!target) {
+      for (const m of modules) {
+        for (const l of m.lessons || []) {
+          if (l.is_published && (l.is_accessible ?? (l.is_preview || canAccessPaid))) {
+            target = l
+            break
+          }
+        }
+        if (target) break
+      }
+    }
+
+    if (target) {
+      loadLesson(target)
+    }
+  }, [modules, loading, initialLessonId, currentLesson, canAccessPaid, loadLesson])
+
+  useEffect(() => {
+    return () => {
+      if (heartbeatRef.current) clearInterval(heartbeatRef.current)
+      if (playerRef.current) {
+        playerRef.current.dispose()
+        playerRef.current = null
+      }
+    }
+  }, [])
+
+  const handleManualComplete = async () => {
+    if (!currentLesson) return
+    setMarkingComplete(true)
+    try {
+      await api.markLessonComplete(currentLesson.id)
+      markLessonComplete(currentLesson.id)
+      setCurrentLessonState((prev) =>
+        prev ? { ...prev, progress: { ...(prev.progress || { last_position_seconds: 0 }), completed: true, completion_percentage: 100 } } : prev
+      )
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
+      toast.success('Lesson marked as completed!')
+    } catch {
+      toast.error('Failed to update progress')
+    } finally {
+      setMarkingComplete(false)
+    }
+  }
+
+  const handleStartQuiz = async () => {
+    if (!currentLesson?.quiz_id) return
+    setQuizLoading(true)
+    setQuizResult(null)
+    try {
+      const res = await api.startQuizAttempt(currentLesson.quiz_id)
+      if (res.success && res.data?.quiz) {
+        setQuizData(res.data.quiz)
+      } else {
+        toast.error(res.error?.message || 'Unable to start quiz')
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message || 'Unable to load quiz')
+    } finally {
+      setQuizLoading(false)
+    }
+  }
+
+  const handleSubmitQuiz = async () => {
+    if (!currentLesson?.quiz_id) return
+    setQuizLoading(true)
+    try {
+      const res = await api.submitQuizAttempt(currentLesson.quiz_id, quizAnswers, 60)
+      if (res.success) {
+        setQuizResult(res.data)
+        if (res.data.passed) {
+          toast.success(`Quiz passed with ${res.data.score}%!`)
+        } else {
+          toast.error(`Score ${res.data.score}%. Try reviewing notes and retry.`)
+        }
+      }
+    } catch {
+      toast.error('Failed to submit quiz')
+    } finally {
+      setQuizLoading(false)
+    }
+  }
+
+  const handleDownloadResource = async (resource: any) => {
+    try {
+      if (resource.id) {
+        const res = await api.downloadResource(resource.id)
+        if (res?.data?.download_url) {
+          window.open(res.data.download_url, '_blank', 'noopener,noreferrer')
+          return
+        }
+        if (res?.data?.content) {
+          const blob = new Blob([res.data.content], { type: 'text/plain;charset=utf-8' })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = res.data.filename || `${resource.title}.txt`
+          a.click()
+          URL.revokeObjectURL(url)
+          toast.success('Resource downloaded')
+          return
+        }
+      }
+      toast.success('Resource ready')
+    } catch {
+      toast.error('Subscription required to download this resource')
+    }
+  }
+
+  if (loading) {
+    return (
+      <MainLayout showHeader={false} showFooter={false}>
+        <div className="min-h-screen flex items-center justify-center bg-bg-primary">
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-600 border-t-transparent" />
+        </div>
+      </MainLayout>
+    )
+  }
+
+  if (!course) {
+    return (
+      <MainLayout>
+        <div className="container mx-auto px-4 py-16 text-center">
+          <h1 className="text-2xl font-bold text-navy-900 mb-2">Course Not Found</h1>
+          <Button asChild><Link to="/courses">Browse Courses</Link></Button>
+        </div>
+      </MainLayout>
+    )
+  }
+
+  const allLessons = modules.flatMap((m) => m.lessons || [])
+  const totalLessons = allLessons.length
+  const completedCount = allLessons.filter((l) => l.progress?.completed || completedLessons.has(l.id)).length
+  const isCurrentLessonDone = currentLesson ? completedLessons.has(currentLesson.id) || !!currentLesson.progress?.completed : false
+
+  return (
+    <MainLayout showHeader={false} showFooter={false}>
+      <div className="min-h-screen bg-bg-primary flex">
+        {/* Curriculum Sidebar */}
+        <CourseSidebar
+          course={{
+            slug: course.slug,
+            title: course.title,
+            modules: modules.map((m) => ({
+              id: m.id,
+              title: m.title,
+              order: m.order,
+              is_preview: m.is_preview,
+              lessons: (m.lessons || []).map((l: any) => ({
+                id: l.id,
+                title: l.title,
+                slug: l.slug,
+                order: l.order,
+                duration_seconds: l.duration_seconds,
+                is_preview: l.is_preview,
+                is_published: l.is_published,
+                is_accessible: l.is_accessible,
+                progress: l.progress,
+              })),
+            })),
+          }}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          hasActiveSubscription={canAccessPaid}
+          onSelectLesson={(lesson) => {
+            const fullLesson = findLessonById(modules, lesson.id)
+            if (fullLesson) loadLesson(fullLesson)
+          }}
+        />
+
+        {/* Main Content */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Desktop & Mobile Player Header Bar */}
+          <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-primary bg-white sticky top-0 z-20 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              <Button variant="ghost" size="sm" asChild>
+                <Link to={`/courses/${slug}`} className="gap-1.5">
+                  <ArrowLeft className="h-4 w-4" /> Back to Course
+                </Link>
+              </Button>
+              <span className="text-border-secondary">|</span>
+              <h1 className="font-bold text-navy-900 truncate">{course.title}</h1>
+            </div>
+            <div className="flex items-center gap-3">
+              {currentLesson && (
+                <Button
+                  size="sm"
+                  variant={isCurrentLessonDone ? 'secondary' : 'primary'}
+                  onClick={handleManualComplete}
+                  isLoading={markingComplete}
+                  disabled={isCurrentLessonDone}
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  {isCurrentLessonDone ? 'Completed' : 'Mark Completed'}
+                </Button>
+              )}
+              {!canAccessPaid && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/pricing">Unlock Full Library</Link>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Video Player Area */}
+          <div className="relative w-full aspect-video max-h-[540px] bg-navy-950">
+            {!currentLesson ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
+                <Lock className="h-12 w-12 text-primary-400 mb-3" />
+                <h2 className="text-xl font-bold mb-2">Subscription Required</h2>
+                <p className="text-sm text-[#d3e0ec] max-w-md mb-4">
+                  Unlock all lessons across every programming track with a single all-access subscription.
+                </p>
+                <Button asChild><Link to="/pricing">View Plans</Link></Button>
+              </div>
+            ) : (
+              <div ref={videoContainerRef} className="w-full h-full" />
+            )}
+
+            {streamError && currentLesson && (
+              <div className="absolute inset-0 flex items-center justify-center bg-navy-900/90 p-4">
+                <Card className="max-w-md w-full text-center p-6">
+                  <p className="text-navy-900 font-semibold mb-2">Lesson Stream Notice</p>
+                  <p className="text-text-muted text-sm mb-4">{streamError}</p>
+                  <Button onClick={() => loadLesson(currentLesson)} size="sm">Retry Stream</Button>
+                </Card>
+              </div>
+            )}
+          </div>
+
+          {/* Lesson Details, Code, Resources & Interactive Quiz */}
+          <div className="flex-1 flex flex-col lg:flex-row min-h-0 bg-bg-secondary">
+            <div className="flex-1 p-6 lg:p-8 overflow-y-auto">
+              <div className="mb-6 bg-white p-6 rounded-2xl border border-border-primary">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  {currentLesson?.is_preview && <Badge variant="primary" size="sm">Free Preview</Badge>}
+                  {isCurrentLessonDone && <Badge variant="success" size="sm">Completed</Badge>}
+                </div>
+                <h2 className="text-2xl font-extrabold text-navy-900">{currentLesson?.title || 'Select a lesson'}</h2>
+                <div className="flex items-center gap-4 mt-2 text-sm text-text-muted">
+                  <span>{currentLesson?.module_title || `Module ${currentLesson?.module?.order ?? 1}`}</span>
+                  <span>•</span>
+                  <span>{formatDurationShort(currentLesson?.duration_seconds || 0)}</span>
+                </div>
+              </div>
+
+              <Card className="p-6">
+                <Tabs defaultValue="notes" className="w-full">
+                  <TabsList className="grid w-full grid-cols-4 max-w-xl">
+                    <TabsTrigger value="notes">Notes</TabsTrigger>
+                    <TabsTrigger value="code">Code</TabsTrigger>
+                    <TabsTrigger value="resources">Resources</TabsTrigger>
+                    <TabsTrigger value="quiz">Quiz {currentLesson?.quiz_id ? '•' : ''}</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="notes" className="mt-6">
+                    {currentLesson?.notes ? (
+                      <div className="whitespace-pre-wrap text-text-secondary leading-relaxed">
+                        {currentLesson.notes}
+                      </div>
+                    ) : (
+                      <p className="text-text-muted">No instructor notes attached to this lesson yet.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="code" className="mt-6">
+                    {currentLesson?.code_snippets?.length ? (
+                      <div className="space-y-4">
+                        {currentLesson.code_snippets.map((snippet: any, i: number) => (
+                          <div key={i} className="code-block">
+                            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#243b53] bg-[#0a1c2e]">
+                              <h4 className="font-semibold text-sm text-white">{snippet.title || `Snippet ${i + 1}`}</h4>
+                              <Badge variant="primary" size="sm">{snippet.language || 'code'}</Badge>
+                            </div>
+                            <pre><code>{snippet.code}</code></pre>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-text-muted">No code snippets for this lesson.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="resources" className="mt-6">
+                    {currentLesson?.resources?.length ? (
+                      <div className="space-y-3">
+                        {currentLesson.resources.map((resource: any, i: number) => (
+                          <div key={i} className="flex items-center justify-between p-4 bg-bg-secondary rounded-xl border border-border-primary">
+                            <div className="flex items-center gap-4">
+                              <FileText className="h-5 w-5 text-primary-600" />
+                              <div>
+                                <p className="font-semibold text-navy-900">{resource.title}</p>
+                                <p className="text-xs text-text-muted">{formatFileSize(resource.file_size || 0)}</p>
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={!canAccessPaid && !resource.is_preview}
+                              onClick={() => handleDownloadResource(resource)}
+                            >
+                              <Download className="h-4 w-4 mr-1" /> Download
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-text-muted">No downloadable resources for this lesson.</p>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="quiz" className="mt-6">
+                    {!currentLesson?.quiz_id ? (
+                      <div className="text-center py-8 text-text-muted">
+                        <HelpCircle className="h-10 w-10 mx-auto mb-2 opacity-50" />
+                        <p>No quiz attached to this lesson.</p>
+                      </div>
+                    ) : !quizData ? (
+                      <div className="text-center py-8">
+                        <Award className="h-12 w-12 mx-auto text-primary-600 mb-3" />
+                        <h3 className="text-lg font-bold text-navy-900 mb-1">
+                          {currentLesson.quiz_title || 'Lesson Knowledge Check'}
+                        </h3>
+                        <p className="text-sm text-text-muted mb-5">
+                          Test your understanding of this lesson to reinforce key concepts.
+                        </p>
+                        <Button onClick={handleStartQuiz} isLoading={quizLoading}>
+                          Start Quiz
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-6">
+                        <div className="flex items-center justify-between border-b border-border-primary pb-4">
+                          <div>
+                            <h3 className="font-bold text-navy-900 text-lg">{quizData.title}</h3>
+                            <p className="text-xs text-text-muted">Passing Score: {quizData.passing_score}%</p>
+                          </div>
+                          {quizResult && (
+                            <Badge variant={quizResult.passed ? 'success' : 'error'} size="lg">
+                              Score: {quizResult.score}% ({quizResult.correct}/{quizResult.total})
+                            </Badge>
+                          )}
+                        </div>
+
+                        {quizData.questions?.map((q: any, idx: number) => (
+                          <div key={idx} className="p-4 rounded-xl bg-bg-secondary border border-border-primary space-y-3">
+                            <p className="font-semibold text-navy-900 text-sm">
+                              {idx + 1}. {q.question || q.text}
+                            </p>
+                            <div className="space-y-2">
+                              {(q.options || []).map((opt: string, optIdx: number) => (
+                                <label
+                                  key={optIdx}
+                                  className={cn(
+                                    'flex items-center gap-3 p-3 rounded-lg border cursor-pointer text-sm transition-colors bg-white',
+                                    quizAnswers[String(idx)] === optIdx
+                                      ? 'border-primary-600 bg-teal-50 text-navy-900 font-medium'
+                                      : 'border-border-primary text-text-secondary hover:border-primary-400'
+                                  )}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`quiz-q-${idx}`}
+                                    checked={quizAnswers[String(idx)] === optIdx}
+                                    onChange={() => setQuizAnswers((prev) => ({ ...prev, [String(idx)]: optIdx }))}
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+
+                        <div className="flex gap-3">
+                          <Button onClick={handleSubmitQuiz} isLoading={quizLoading}>
+                            Submit Answers
+                          </Button>
+                          {quizResult && !quizResult.passed && (
+                            <Button variant="outline" onClick={handleStartQuiz}>
+                              Retry Quiz
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </Card>
+            </div>
+
+            {/* Right Progress Sidebar */}
+            <div className="lg:w-80 border-l border-border-primary bg-white p-6 space-y-4">
+              <Card className="p-4">
+                <h3 className="font-bold text-navy-900 mb-3 text-sm">Course Completion</h3>
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="text-text-muted">Overall Progress</span>
+                  <span className="font-bold text-navy-900">
+                    {totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0}%
+                  </span>
+                </div>
+                <Progress value={totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0} size="lg" />
+                <p className="text-xs text-text-muted mt-2">
+                  {completedCount} of {totalLessons} lessons completed
+                </p>
+              </Card>
+
+              <Card className="p-4">
+                <h3 className="font-bold text-navy-900 mb-3 text-sm">Session Playback</h3>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-text-muted">Watched</span>
+                    <span className="font-semibold text-navy-900">{formatDuration(currentTime)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-text-muted">Remaining</span>
+                    <span className="font-semibold text-navy-900">
+                      {formatDuration(Math.max(0, (currentLesson?.duration_seconds || 0) - currentTime))}
+                    </span>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-4">
+                <h3 className="font-bold text-navy-900 mb-3 text-sm">Next Up</h3>
+                {(() => {
+                  const next = currentLesson ? getNextLesson(modules, currentLesson.id) : null
+                  if (next) {
+                    const nextLocked = !(next.is_accessible ?? (next.is_preview || canAccessPaid))
+                    return (
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-left h-auto py-3"
+                        disabled={nextLocked}
+                        onClick={() => loadLesson(next)}
+                      >
+                        <PlayCircle className="h-5 w-5 flex-shrink-0 text-primary-600" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-xs truncate">{next.title}</p>
+                          <p className="text-[11px] text-text-muted">{formatDurationShort(next.duration_seconds)}</p>
+                        </div>
+                        <ChevronRight className="h-4 w-4 ml-auto flex-shrink-0" />
+                      </Button>
+                    )
+                  }
+                  return <p className="text-text-muted text-xs">You're on the final lesson of this course!</p>
+                })()}
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+    </MainLayout>
+  )
+}
+
+function findLessonById(modules: any[], lessonId: number): Lesson | null {
+  for (const module of modules) {
+    const lesson = module.lessons?.find((l: any) => l.id === lessonId)
+    if (lesson) return { ...lesson, module_title: module.title, module: { id: module.id, title: module.title, order: module.order } }
+  }
+  return null
+}
+
+function getNextLesson(modules: any[], currentLessonId: number): Lesson | null {
+  let found = false
+  for (const module of modules) {
+    for (const lesson of module.lessons || []) {
+      if (found && lesson.is_published) return lesson
+      if (lesson.id === currentLessonId) found = true
+    }
+  }
+  return null
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
