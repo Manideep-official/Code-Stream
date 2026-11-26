@@ -5,7 +5,7 @@
   --font-sans: Arial, sans-serif;
   --font-mono: "JetBrains Mono", Menlo, Monaco, monospace;
 
-  /* UI-colour.html Brand Tokens */
+  /* Brand Tokens */
   --navy: #102a43;
   --teal: #08a89b;
   --teal-hover: #07877e;
@@ -52,7 +52,7 @@
   --color-error-500: #dc2626;
   --color-error-600: #b91c1c;
 
-  /* Crisp Light Theme Surfaces (matching UI-colour.html) */
+  /* Light Theme Surfaces */
   --color-bg-primary: #ffffff;
   --color-bg-secondary: #f4f9fc;
   --color-bg-tertiary: #eaf2f8;
@@ -108,7 +108,7 @@ body {
   min-height: 100vh;
 }
 
-/* Hero Gradient & Surfaces from UI-colour.html */
+/* Hero Gradient & Surfaces */
 .hero-gradient {
   background: linear-gradient(135deg, #f0fbfa, #f4f8ff);
 }

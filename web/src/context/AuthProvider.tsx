@@ -13,7 +13,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated, isLoading, setUser, setAccessToken, setLoading, logout } = useAuthStore()
+  const { setUser, setAccessToken, setLoading, logout } = useAuthStore()
   const [isInitialized, setIsInitialized] = useState(false)
 
   const initializeAuth = async () => {
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(response)
         }
       }
-    } catch (error) {
+    } catch {
       // Stale or expired token, clear auth state safely without hard reloading
       await logout()
     } finally {

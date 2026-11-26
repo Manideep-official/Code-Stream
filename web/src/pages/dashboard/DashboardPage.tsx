@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -10,12 +9,11 @@ import { DashboardLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../store'
-import { BookOpen, PlayCircle, Trophy, TrendingUp, Clock, CheckCircle, Calendar, Target, Flame, ArrowRight } from 'lucide-react'
+import { BookOpen, PlayCircle, Trophy, Clock, CheckCircle } from 'lucide-react'
 import { formatDurationShort } from '../../lib/utils'
 
 export function DashboardPage() {
   const { user } = useAuthStore()
-  const [activeTab, setActiveTab] = useState<'overview' | 'continue' | 'schedule'>('overview')
 
   const { data: enrollmentsData } = useQuery({
     queryKey: queryKeys.enrollments.list,

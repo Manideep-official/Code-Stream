@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { DashboardLayout, MainLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
-import { Trophy, Award, CheckCircle, Download, Share2, Copy, ExternalLink, Calendar, Search, AlertCircle } from 'lucide-react'
+import { Trophy, Award, CheckCircle, Share2, Copy, ExternalLink, Search, AlertCircle } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import toast from 'react-hot-toast'
 

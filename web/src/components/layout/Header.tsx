@@ -4,11 +4,10 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/Button'
-import { Avatar, AvatarGroup } from '../ui/Avatar'
+import { Avatar } from '../ui/Avatar'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from '../ui/DropdownMenu'
 import { useAuthStore } from '../../store'
-import { api } from '../../services/api'
-import { LayoutDashboard, BookOpen, Trophy, Settings, LogOut, Menu, X, User, CreditCard, HelpCircle, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, BookOpen, Trophy, Settings, LogOut, Menu, X, User, CreditCard, ShieldCheck } from 'lucide-react'
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -41,7 +40,7 @@ export function Header() {
     >
       <nav className="container mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
         <div className="flex h-16 items-center justify-between">
-          {/* Logo matching UI-colour.html brand-logo */}
+          {/* Brand logo */}
           <Link to="/" className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-navy-900" aria-label="CodeStream Home">
             <svg className="h-8 w-8 text-primary-600" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <rect width="32" height="32" rx="8" fill="currentColor" />

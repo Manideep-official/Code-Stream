@@ -7,7 +7,7 @@ import { Progress } from '../../components/ui/Progress'
 import { DashboardLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
-import { PlayCircle, Clock, BookOpen, CheckCircle, Filter } from 'lucide-react'
+import { PlayCircle } from 'lucide-react'
 import { formatDurationShort } from '../../lib/utils'
 
 export function ContinueWatchingPage() {

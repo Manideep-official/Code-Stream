@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
-import { Lock, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react'
+import { Lock, Eye, EyeOff, CheckCircle } from 'lucide-react'
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()

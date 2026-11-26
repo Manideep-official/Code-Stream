@@ -9,7 +9,7 @@ import { Progress } from '../../components/ui/Progress'
 import { DashboardLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, PlayCircle, Clock, CheckCircle, Calendar, Filter, ChevronDown } from 'lucide-react'
+import { BookOpen, CheckCircle } from 'lucide-react'
 import { formatDurationShort } from '../../lib/utils'
 
 export function MyCoursesPage() {

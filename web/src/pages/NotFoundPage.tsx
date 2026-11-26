@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { MainLayout } from '../components/layout'
-import { Home, Search, ArrowLeft, AlertCircle } from 'lucide-react'
+import { Home, Search, AlertCircle } from 'lucide-react'
 
 export function NotFoundPage() {
   return (

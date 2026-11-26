@@ -154,7 +154,7 @@ def rollup_daily_metrics():
     """
     Daily metrics rollup for admin dashboard.
     """
-    from django.db.models import Count, Sum
+    from django.db.models import Sum
     from subscriptions.models import Subscription
     from users.models import User
     

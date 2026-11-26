@@ -8,18 +8,15 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.conf import settings
 from django.utils import timezone
-from django.db import transaction
 
 from .models import SubscriptionPlan, Subscription, SubscriptionEvent
 from .serializers import (
     SubscriptionPlanSerializer,
     SubscriptionSerializer,
     CreateCheckoutSessionSerializer,
-    CheckoutSessionResponseSerializer,
     CustomerPortalSerializer,
     SubscriptionEventSerializer,
 )
-from .permissions import HasActiveSubscription
 
 
 # Configure Stripe

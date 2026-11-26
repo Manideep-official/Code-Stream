@@ -1,7 +1,6 @@
 'use client'
 
 import { Link } from 'react-router-dom'
-import { cn } from '../../lib/utils'
 import { Mail } from 'lucide-react'
 import { Github, Twitter, Linkedin, Youtube } from '../ui/Icons'
 

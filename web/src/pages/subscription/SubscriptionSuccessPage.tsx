@@ -9,8 +9,7 @@ import { MainLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
 import { cn, formatPrice } from '../../lib/utils'
-import { CheckCircle, Trophy, PlayCircle, BookOpen, ArrowRight, Clock, CreditCard, AlertCircle, Loader2, Settings } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { CheckCircle, Trophy, PlayCircle, BookOpen, CreditCard, AlertCircle, Loader2, Settings } from 'lucide-react'
 
 export function SubscriptionSuccessPage() {
   const [searchParams] = useSearchParams()

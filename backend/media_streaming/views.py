@@ -8,8 +8,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from courses.models import Lesson
-from subscriptions.permissions import HasActiveSubscriptionOrPreview
-from .services import CloudFrontStreamSigner, generate_lesson_stream_url
+from .services import CloudFrontStreamSigner
 from .serializers import (
     StreamUrlResponseSerializer,
     StreamUrlRequestSerializer,

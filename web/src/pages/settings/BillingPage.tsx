@@ -17,7 +17,6 @@ export function BillingPage() {
   const { setUser } = useAuthStore()
   const [subscription, setSubscription] = useState<any>(null)
   const [plans, setPlans] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
   const [loadingPlans, setLoadingPlans] = useState(true)
   const [customerPortalLoading, setCustomerPortalLoading] = useState(false)
 
@@ -36,8 +35,6 @@ export function BillingPage() {
       }
     } catch {
       // Ignore errors
-    } finally {
-      setLoading(false)
     }
   }
 

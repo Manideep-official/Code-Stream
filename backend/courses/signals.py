@@ -5,7 +5,7 @@ Signals for Courses app.
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
 
-from .models import Course, Module, Lesson, UserProgress, CourseEnrollment
+from .models import Module, Lesson, UserProgress, CourseEnrollment
 
 
 @receiver(post_save, sender=Lesson)

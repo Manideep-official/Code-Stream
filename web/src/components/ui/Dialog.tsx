@@ -1,7 +1,7 @@
 'use client'
 
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import React, { forwardRef, ReactNode, HTMLAttributes } from 'react'
+import React, { forwardRef, HTMLAttributes } from 'react'
 import { cn } from '../../lib/utils'
 import { X } from 'lucide-react'
 import { Button } from './Button'

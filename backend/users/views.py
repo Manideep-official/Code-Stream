@@ -407,7 +407,7 @@ class UserViewSet(viewsets.ModelViewSet):
         """
         Get user statistics (admin only).
         """
-        from django.db.models import Count, Q
+        from django.db.models import Count
         from django.utils import timezone
         from datetime import timedelta
         

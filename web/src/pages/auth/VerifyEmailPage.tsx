@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { api } from '../../services/api'
@@ -9,7 +9,6 @@ import toast from 'react-hot-toast'
 import { Mail, CheckCircle, Clock, RefreshCw } from 'lucide-react'
 
 export function VerifyEmailPage() {
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
 

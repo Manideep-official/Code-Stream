@@ -130,7 +130,7 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-white text-navy-900">
-      {/* Hero Section matching UI-colour.html */}
+      {/* Hero Section */}
       <section className="hero-gradient py-20 lg:py-24 border-b border-border-primary">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 gap-12 items-center">
@@ -168,7 +168,7 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Right Hero Visual Card matching UI-colour.html */}
+            {/* Right Hero Visual Card */}
             <div className="lg:col-span-6">
               <div
                 className="bg-white rounded-[28px] p-8 sm:p-10 text-center border border-border-primary"
@@ -297,7 +297,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Benefits Section matching UI-colour.html */}
+      {/* Benefits Section */}
       <section className="py-16 lg:py-20 bg-white" id="benefits">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
@@ -322,7 +322,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* How It Works Section matching UI-colour.html */}
+      {/* How It Works Section */}
       <section className="py-16 lg:py-20 bg-bg-secondary border-y border-border-primary" id="how-it-works">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
@@ -450,7 +450,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Navy CTA Banner matching UI-colour.html */}
+      {/* Navy CTA Banner */}
       <section className="py-16 lg:py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="cta-navy-banner text-center px-6 py-14 sm:p-16">

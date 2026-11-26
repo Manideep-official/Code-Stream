@@ -3,14 +3,12 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
-import { ScrollArea } from '../../components/ui/ScrollArea'
 import { MainLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, Filter, ChevronDown, Search, Tag, PlayCircle, Clock, CheckCircle, Loader2 } from 'lucide-react'
+import { BookOpen, ChevronDown, Search, PlayCircle, Clock, CheckCircle } from 'lucide-react'
 import { formatDurationShort, cn } from '../../lib/utils'
 
 const languages = ['Python', 'JavaScript', 'TypeScript', 'Java', 'C', 'C++', 'Go', 'Rust', 'Full Stack', 'DevOps', 'DSA', 'Systems']
@@ -33,7 +31,7 @@ export function CourseCatalogPage() {
     page_size: 20,
   }
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: queryKeys.courses.list(params),
     queryFn: () => api.getCourses(params),
     placeholderData: (previousData) => previousData,

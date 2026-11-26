@@ -8,13 +8,12 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Ta
 import { MainLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { User, Mail, Lock, Globe, Bell, Palette, Moon, Sun, Monitor, Save, Loader2 } from 'lucide-react'
+import { User, Mail, Lock, Globe, Bell, Palette, Moon, Sun, Monitor, Save } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { cn } from '../../lib/utils'
 
 export function SettingsPage() {
   const { user, updateUser, updatePreferences, logout } = useAuthStore()
-  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'notifications' | 'security'>('profile')
   const [saving, setSaving] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
@@ -126,7 +125,7 @@ export function SettingsPage() {
           <p className="text-text-secondary">Manage your account settings and preferences</p>
         </div>
 
-        <Tabs defaultValue="profile" onValueChange={(val) => setActiveTab(val as any)} className="w-full">
+        <Tabs defaultValue="profile" className="w-full">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="profile"><User className="h-4 w-4 mr-2" /> Profile</TabsTrigger>
             <TabsTrigger value="preferences"><Palette className="h-4 w-4 mr-2" /> Preferences</TabsTrigger>
@@ -142,10 +141,6 @@ export function SettingsPage() {
                     <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary-500 to-accent-500 flex items-center justify-center text-white font-bold text-2xl">
                       {profileData.first_name?.[0] || profileData.email?.[0] || 'U'}
                     </div>
-                    <label className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-bg-tertiary border border-border-primary flex items-center justify-center cursor-pointer">
-                      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { /* handle avatar upload */ }} />
-                      <span className="text-text-secondary">Change</span>
-                    </label>
                   </div>
                   <div className="flex-1 space-y-4">
                     <div className="grid grid-cols-2 gap-4">

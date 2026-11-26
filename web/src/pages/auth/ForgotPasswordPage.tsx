@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
-import { Mail, ArrowLeft, CheckCircle } from 'lucide-react'
+import { Mail, CheckCircle } from 'lucide-react'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
