@@ -4,6 +4,7 @@ Subscription models for CodeStream.
 Handles subscription plans, user subscriptions, and Stripe synchronization.
 """
 
+from datetime import datetime, timezone as dt_timezone
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -186,26 +187,26 @@ class Subscription(models.Model):
         Update subscription from Stripe subscription object.
         """
         self.status = stripe_subscription.status
-        self.current_period_start = timezone.datetime.fromtimestamp(
-            stripe_subscription.current_period_start, tz=timezone.utc
+        self.current_period_start = datetime.fromtimestamp(
+            stripe_subscription.current_period_start, tz=dt_timezone.utc
         )
-        self.current_period_end = timezone.datetime.fromtimestamp(
-            stripe_subscription.current_period_end, tz=timezone.utc
+        self.current_period_end = datetime.fromtimestamp(
+            stripe_subscription.current_period_end, tz=dt_timezone.utc
         )
         self.cancel_at_period_end = stripe_subscription.cancel_at_period_end
         
         if stripe_subscription.canceled_at:
-            self.canceled_at = timezone.datetime.fromtimestamp(
-                stripe_subscription.canceled_at, tz=timezone.utc
+            self.canceled_at = datetime.fromtimestamp(
+                stripe_subscription.canceled_at, tz=dt_timezone.utc
             )
         
         if stripe_subscription.trial_start:
-            self.trial_start = timezone.datetime.fromtimestamp(
-                stripe_subscription.trial_start, tz=timezone.utc
+            self.trial_start = datetime.fromtimestamp(
+                stripe_subscription.trial_start, tz=dt_timezone.utc
             )
         if stripe_subscription.trial_end:
-            self.trial_end = timezone.datetime.fromtimestamp(
-                stripe_subscription.trial_end, tz=timezone.utc
+            self.trial_end = datetime.fromtimestamp(
+                stripe_subscription.trial_end, tz=dt_timezone.utc
             )
         
         self.metadata = dict(stripe_subscription.metadata) if stripe_subscription.metadata else {}

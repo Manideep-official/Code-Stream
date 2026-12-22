@@ -40,6 +40,13 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     throttle_scope = 'auth'
 
     def post(self, request, *args, **kwargs):
+        # Normalize email casing for consistent login behavior across clients
+        raw_email = request.data.get('email')
+        if isinstance(raw_email, str):
+            data = request.data.copy()
+            data['email'] = raw_email.strip().lower()
+            request._full_data = data
+
         response = super().post(request, *args, **kwargs)
 
         if response.status_code == 200:
@@ -100,12 +107,18 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def logout(self, request):
-        """Logout - blacklist the refresh token."""
+        """Logout - blacklist the refresh token and free active stream slot."""
         try:
             refresh_token = request.data.get('refresh')
             if refresh_token:
                 token = RefreshToken(refresh_token)
                 token.blacklist()
+        except Exception:
+            pass
+
+        try:
+            from media_streaming.views import _device_fingerprint, _release_active_stream
+            _release_active_stream(request.user.id, _device_fingerprint(request))
         except Exception:
             pass
 

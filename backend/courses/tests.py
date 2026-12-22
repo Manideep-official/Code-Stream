@@ -422,6 +422,65 @@ class TestOTTPaywallAndWorkflows:
         allow_headers = res_preflight.get('Access-Control-Allow-Headers', '').lower()
         assert 'x-device-id' in allow_headers
 
+        # Releasing stream slot allows a new device immediately
+        res_release = api_client.post('/api/v1/media/stream/release/', HTTP_X_DEVICE_ID='device-a')
+        assert res_release.status_code == 200
+        res_after_release = api_client.post(
+            '/api/v1/media/stream/get_stream_url/',
+            {'lesson_id': sample_courses['preview_lesson'].id},
+            HTTP_X_DEVICE_ID='device-c',
+        )
+        assert res_after_release.status_code == 200
+
+        # Case-insensitive login works cleanly
+        api_client.force_authenticate(user=None)
+        res_upper_login = api_client.post('/api/v1/auth/token/', {
+            'email': '  NEWVIEWER@TEST.COM ',
+            'password': 'UpdatedPassword123!',
+        })
+        assert res_upper_login.status_code == 200
+
+    def test_auto_certificate_without_manual_enroll_pdf_and_webhook_safety(self, api_client, subscriber_student, sample_courses):
+        from courses.pdf import generate_certificate_pdf
+        from subscriptions.webhooks import sync_subscription_record
+
+        # Completing all lessons & passing quiz WITHOUT manually clicking enroll still issues certificate
+        course = sample_courses['course1']
+        quiz = sample_courses['quiz']
+        api_client.force_authenticate(user=subscriber_student)
+        api_client.post(f'/api/v1/courses/quizzes/{quiz.id}/attempt/')
+        api_client.post(f'/api/v1/courses/quizzes/{quiz.id}/submit/', {'answers': {'0': 1}, 'time_spent_seconds': 12}, format='json')
+        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['preview_lesson'].id})
+        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['paid_lesson'].id})
+
+        cert = Certificate.objects.filter(user=subscriber_student, course=course).first()
+        assert cert is not None
+
+        # Generated PDF uses valid 4-operand rectangle commands (no 6-arg `re`)
+        pdf_bytes = generate_certificate_pdf(
+            certificate_id=cert.certificate_id,
+            user_name='Sub Student',
+            course_title=course.title,
+            issued_at=cert.issued_at,
+            final_score=100,
+            verification_url=cert.get_verification_url(),
+        )
+        assert b'18 18 18 18 re' not in pdf_bytes
+        assert b'70 495 18 18 re f' in pdf_bytes
+
+        # Stripe webhook safely returns None if referenced price ID is missing in DB (no IntegrityError)
+        subscriber_student.stripe_customer_id = 'cus_test_123'
+        subscriber_student.save(update_fields=['stripe_customer_id'])
+        result = sync_subscription_record({
+            'id': 'sub_unknown_price',
+            'customer': subscriber_student.stripe_customer_id,
+            'status': 'active',
+            'current_period_start': int(timezone.now().timestamp()),
+            'current_period_end': int((timezone.now() + timedelta(days=30)).timestamp()),
+            'items': {'data': [{'price': {'id': 'price_missing_in_db'}}]},
+        })
+        assert result is None
+
     def test_local_oauth_and_dev_outbox_and_signed_stream(self, api_client, free_student, sample_courses, settings):
         # Production mode (DEBUG=False) disables simulated OAuth & dev outbox
         settings.DEBUG = False

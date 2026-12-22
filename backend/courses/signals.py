@@ -26,14 +26,14 @@ def update_course_counts_from_module(sender, instance, **kwargs):
 
 @receiver(post_save, sender=UserProgress)
 def update_enrollment_progress(sender, instance, **kwargs):
-    """Update enrollment progress when user progress changes."""
-    enrollment = CourseEnrollment.objects.filter(
+    """Ensure enrollment exists and update progress/certificate when user progress changes."""
+    course = instance.lesson.module.course
+    enrollment, _ = CourseEnrollment.objects.get_or_create(
         user=instance.user,
-        course=instance.lesson.module.course
-    ).first()
-    
-    if enrollment:
-        enrollment.update_progress()
+        course=course,
+        defaults={'total_lessons': course.total_lessons},
+    )
+    enrollment.update_progress()
 
 
 @receiver(post_save, sender=CourseEnrollment)

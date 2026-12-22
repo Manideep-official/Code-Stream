@@ -4,6 +4,7 @@ Stripe Webhook Handlers for CodeStream.
 Processes Stripe events and synchronizes subscription state.
 """
 
+from datetime import datetime, timezone as dt_timezone
 import stripe
 import logging
 from django.conf import settings
@@ -146,15 +147,13 @@ def handle_payment_succeeded(event, invoice_data):
     """Handle invoice.payment_succeeded event."""
     logger.info(f"Payment succeeded: {invoice_data['id']}")
     
-    # If this is a subscription renewal, update subscription
+    # If this is a subscription renewal, update subscription atomically
     if invoice_data.get('subscription'):
         sub_data = stripe.Subscription.retrieve(invoice_data['subscription'])
-        sync_subscription_record(sub_data)
-        create_subscription_event(
-            Subscription.objects.get(stripe_subscription_id=sub_data['id']),
-            SubscriptionEvent.EventType.RENEWED,
-            event
-        )
+        with transaction.atomic():
+            subscription = sync_subscription_record(sub_data)
+            if subscription:
+                create_subscription_event(subscription, SubscriptionEvent.EventType.RENEWED, event)
 
 
 def handle_payment_failed(event, invoice_data):
@@ -205,11 +204,11 @@ def sync_subscription_record(sub_data):
     status = sub_data['status']
     
     # Get period dates
-    current_period_start = timezone.datetime.fromtimestamp(
-        sub_data['current_period_start'], tz=timezone.utc
+    current_period_start = datetime.fromtimestamp(
+        sub_data['current_period_start'], tz=dt_timezone.utc
     )
-    current_period_end = timezone.datetime.fromtimestamp(
-        sub_data['current_period_end'], tz=timezone.utc
+    current_period_end = datetime.fromtimestamp(
+        sub_data['current_period_end'], tz=dt_timezone.utc
     )
     
     # Find user
@@ -226,7 +225,15 @@ def sync_subscription_record(sub_data):
         try:
             plan = SubscriptionPlan.objects.get(stripe_price_id=price_id)
         except SubscriptionPlan.DoesNotExist:
-            logger.warning(f"Plan not found for Stripe price: {price_id}")
+            logger.error(f"Plan not found for Stripe price: {price_id}")
+            return None
+    if not plan:
+        existing = Subscription.objects.filter(stripe_subscription_id=stripe_sub_id).first()
+        if existing:
+            plan = existing.plan
+        else:
+            logger.error(f"Cannot create subscription {stripe_sub_id}: missing matching SubscriptionPlan")
+            return None
     
     # Create or update subscription
     subscription, created = Subscription.objects.update_or_create(
@@ -239,9 +246,9 @@ def sync_subscription_record(sub_data):
             'current_period_start': current_period_start,
             'current_period_end': current_period_end,
             'cancel_at_period_end': sub_data.get('cancel_at_period_end', False),
-            'canceled_at': timezone.datetime.fromtimestamp(sub_data['canceled_at'], tz=timezone.utc) if sub_data.get('canceled_at') else None,
-            'trial_start': timezone.datetime.fromtimestamp(sub_data['trial_start'], tz=timezone.utc) if sub_data.get('trial_start') else None,
-            'trial_end': timezone.datetime.fromtimestamp(sub_data['trial_end'], tz=timezone.utc) if sub_data.get('trial_end') else None,
+            'canceled_at': datetime.fromtimestamp(sub_data['canceled_at'], tz=dt_timezone.utc) if sub_data.get('canceled_at') else None,
+            'trial_start': datetime.fromtimestamp(sub_data['trial_start'], tz=dt_timezone.utc) if sub_data.get('trial_start') else None,
+            'trial_end': datetime.fromtimestamp(sub_data['trial_end'], tz=dt_timezone.utc) if sub_data.get('trial_end') else None,
             'metadata': dict(sub_data.get('metadata', {})),
         }
     )
@@ -259,15 +266,20 @@ def sync_subscription_record(sub_data):
 
 def create_subscription_event(subscription, event_type, stripe_event):
     """
-    Create audit log event for subscription change.
+    Create audit log event for subscription change (idempotent on stripe_event_id).
     """
-    SubscriptionEvent.objects.create(
-        subscription=subscription,
-        event_type=event_type,
+    if not subscription:
+        return None
+    event_obj, _ = SubscriptionEvent.objects.get_or_create(
         stripe_event_id=stripe_event['id'],
-        description=f"Stripe event: {stripe_event['type']}",
-        metadata={
-            'stripe_event_type': stripe_event['type'],
-            'stripe_event_created': stripe_event['created'],
-        }
+        defaults={
+            'subscription': subscription,
+            'event_type': event_type,
+            'description': f"Stripe event: {stripe_event['type']}",
+            'metadata': {
+                'stripe_event_type': stripe_event['type'],
+                'stripe_event_created': stripe_event['created'],
+            },
+        },
     )
+    return event_obj

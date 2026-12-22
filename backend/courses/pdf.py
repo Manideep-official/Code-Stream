@@ -73,8 +73,8 @@ def generate_certificate_pdf(
         f'{navy} rg 44 {h - 118} {w - 88} 74 re f',
         # Teal accent strip beneath ribbon
         f'{teal} rg 44 {h - 124} {w - 88} 6 re f',
-        # Teal badge circle top right
-        f'{teal_soft} rg 70 495 18 18 18 18 re f',
+        # Teal badge square top left
+        f'{teal_soft} rg 70 495 18 18 re f',
     ]
 
     # Simple geometric check mark emblem inside header left

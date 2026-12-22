@@ -94,6 +94,15 @@ def _register_active_stream(user_id: int, device_id: str) -> bool:
     return True
 
 
+def _release_active_stream(user_id: int, device_id: str) -> None:
+    """Release an active playback device slot immediately (e.g., on logout or tab close)."""
+    key = f"active_streams_v1_{user_id}"
+    sessions = cache.get(key) or {}
+    if isinstance(sessions, dict) and device_id in sessions:
+        sessions.pop(device_id, None)
+        cache.set(key, sessions, timeout=ACTIVE_STREAM_WINDOW_SECONDS * 2)
+
+
 def local_stream_video(request, lesson_id: int):
     """
     Serve a local video file behind an HMAC-signed short-lived URL with HTTP 206 Range support.
@@ -238,6 +247,12 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
                 'success': False,
                 'error': {'code': 'signing_error', 'message': str(e)}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=False, methods=['post'])
+    def release(self, request):
+        """Release the caller's active concurrent stream slot immediately."""
+        _release_active_stream(request.user.id, _device_fingerprint(request))
+        return Response({'success': True, 'message': 'Stream slot released'})
 
 
 class PlaybackTrackingViewSet(viewsets.GenericViewSet):

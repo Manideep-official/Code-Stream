@@ -257,12 +257,6 @@ class LessonViewSet(viewsets.ReadOnlyModelViewSet):
 
         progress.update_position(position, watch_time_delta)
 
-        enrollment = CourseEnrollment.objects.filter(
-            user=request.user, course=lesson.course
-        ).first()
-        if enrollment:
-            enrollment.update_progress()
-
         return Response({
             'success': True,
             'data': UserProgressSerializer(progress).data,
@@ -488,10 +482,13 @@ class QuizViewSet(viewsets.ReadOnlyModelViewSet):
 class UserProgressViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for user progress (read-only)."""
 
+    queryset = UserProgress.objects.none()
     serializer_class = UserProgressSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False) or not self.request.user.is_authenticated:
+            return UserProgress.objects.none()
         return UserProgress.objects.filter(user=self.request.user).select_related(
             'lesson', 'lesson__module', 'lesson__module__course'
         )
@@ -584,10 +581,13 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 class CourseEnrollmentViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for course enrollments."""
 
+    queryset = CourseEnrollment.objects.none()
     serializer_class = CourseEnrollmentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False) or not self.request.user.is_authenticated:
+            return CourseEnrollment.objects.none()
         return CourseEnrollment.objects.filter(user=self.request.user).select_related('course')
 
     @action(detail=True, methods=['post'])

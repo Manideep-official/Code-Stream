@@ -166,19 +166,19 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
                 },
             })
 
-        # Get or create Stripe customer
-        stripe_customer_id = user.stripe_customer_id
-        if not stripe_customer_id:
-            customer = stripe.Customer.create(
-                email=user.email,
-                name=user.get_full_name() or user.email,
-                metadata={'user_id': user.id},
-            )
-            stripe_customer_id = customer.id
-            user.stripe_customer_id = stripe_customer_id
-            user.save(update_fields=['stripe_customer_id'])
-
+        # Get or create Stripe customer and checkout session
         try:
+            stripe_customer_id = user.stripe_customer_id
+            if not stripe_customer_id:
+                customer = stripe.Customer.create(
+                    email=user.email,
+                    name=user.get_full_name() or user.email,
+                    metadata={'user_id': user.id},
+                )
+                stripe_customer_id = customer.id
+                user.stripe_customer_id = stripe_customer_id
+                user.save(update_fields=['stripe_customer_id'])
+
             checkout_session = stripe.checkout.Session.create(
                 customer=stripe_customer_id,
                 payment_method_types=['card'],
