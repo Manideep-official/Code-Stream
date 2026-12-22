@@ -12,8 +12,12 @@ from .tasks import send_subscription_canceled_notification
 @receiver(post_save, sender=Subscription)
 def subscription_status_changed(sender, instance, created, **kwargs):
     """
-    Handle subscription status changes.
+    Notify user when subscription is scheduled for cancellation or canceled.
     """
-    if not created and instance.status == 'canceled' and instance.cancel_at_period_end:
-        # Subscription was canceled (not at period end)
+    update_fields = kwargs.get('update_fields')
+    if created:
+        return
+    if update_fields and 'cancel_at_period_end' in update_fields and instance.cancel_at_period_end:
+        send_subscription_canceled_notification.delay(instance.user.id)
+    elif update_fields and 'status' in update_fields and instance.status == Subscription.Status.CANCELED:
         send_subscription_canceled_notification.delay(instance.user.id)

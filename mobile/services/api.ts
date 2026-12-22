@@ -88,7 +88,7 @@ class ApiClient {
             )
 
             const { access, refresh } = response.data
-            await this.saveTokens(access, refresh)
+            await this.saveTokens(access, refresh || refreshToken)
 
             this.processQueue(access, null)
 
@@ -195,6 +195,16 @@ class ApiClient {
     return response.data
   }
 
+  async getSubscriptionHistory(): Promise<ApiResponse<Subscription[]>> {
+    const response = await this.client.get('/subscriptions/history/')
+    return response.data
+  }
+
+  async getMyBillingEvents() {
+    const response = await this.client.get('/subscriptions/my_events/')
+    return response.data
+  }
+
   async createCheckoutSession(planId: number, successUrl?: string, cancelUrl?: string): Promise<ApiResponse<{ session_id: string; url: string }>> {
     const response = await this.client.post('/subscriptions/create_checkout/', {
       plan_id: planId,
@@ -288,6 +298,16 @@ class ApiClient {
     const response = await this.client.get('/courses/certificates/verify/', {
       params: { certificate_id: certificateId },
     })
+    return response.data
+  }
+
+  getCertificateDownloadUrl(certificateId: number) {
+    return `${API_BASE_URL}/courses/certificates/${certificateId}/download/`
+  }
+
+  // Quiz history
+  async getMyQuizAttempts() {
+    const response = await this.client.get('/courses/quizzes/my_attempts/')
     return response.data
   }
 

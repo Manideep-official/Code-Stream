@@ -32,12 +32,11 @@ export function CourseDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { isAuthenticated, hasActiveSubscription, user } = useAuthStore()
+  const { isAuthenticated, hasActiveSubscription } = useAuthStore()
   const [enrolled, setEnrolled] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
 
-  const isAdmin = user?.role === 'admin'
-  const canAccessPaid = hasActiveSubscription || isAdmin
+  const canAccessPaid = hasActiveSubscription
 
   const { data: courseData, isLoading, error } = useQuery({
     queryKey: queryKeys.courses.detail(slug!),

@@ -1,118 +1,231 @@
 """
 Views for Media Streaming app.
+
+Supports both:
+- Local development: HMAC-SHA256 signed URLs serving disk files with HTTP 206 Range support.
+- Production cloud: Bunny.net CDN SHA-256 token-authenticated URLs backed by Bunny Storage.
+
+Enforces OTT paywall checks and concurrent stream limits (max 2 active devices per user).
 """
 
+import hashlib
+import time
+from pathlib import Path
+from django.conf import settings
+from django.core.cache import cache
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.throttling import UserRateThrottle
 
 from courses.models import Lesson
-from .services import CloudFrontStreamSigner
+from .local_signer import (
+    sign_local_stream_token,
+    verify_local_stream_token,
+    resolve_local_media_path,
+    serve_range_media_response,
+)
+from .services import BunnyStreamSigner
 from .serializers import (
     StreamUrlResponseSerializer,
     StreamUrlRequestSerializer,
     PlaybackHeartbeatSerializer,
 )
-from django.conf import settings
+
+MAX_CONCURRENT_STREAMS = 2
+ACTIVE_STREAM_WINDOW_SECONDS = 45
+
+
+class StreamRateThrottle(UserRateThrottle):
+    """Per-user rate throttle specifically for stream URL issuance."""
+    scope = 'stream'
+
+
+def _user_can_access_lesson(user, lesson: Lesson) -> bool:
+    """Strict OTT paywall check: free preview OR verified active subscriber."""
+    if lesson.is_preview:
+        return True
+    if not user or not user.is_authenticated:
+        return False
+    return user.has_active_subscription()
+
+
+def _bunny_configured() -> bool:
+    cdn_host = getattr(settings, 'BUNNY_CDN_HOSTNAME', '')
+    token_key = getattr(settings, 'BUNNY_CDN_TOKEN_KEY', '')
+    return bool(
+        cdn_host
+        and 'your_' not in cdn_host
+        and 'example.com' not in cdn_host
+        and token_key
+        and 'your_' not in token_key
+    )
+
+
+def _device_fingerprint(request) -> str:
+    explicit = (request.META.get('HTTP_X_DEVICE_ID') or '').strip()
+    if explicit:
+        return hashlib.sha256(explicit.encode('utf-8')).hexdigest()[:16]
+    ip = (request.META.get('HTTP_X_FORWARDED_FOR') or request.META.get('REMOTE_ADDR') or '').split(',')[0].strip()
+    ua = request.META.get('HTTP_USER_AGENT') or 'default'
+    return hashlib.sha256(f"{ip}:{ua}".encode('utf-8')).hexdigest()[:16]
+
+
+def _register_active_stream(user_id: int, device_id: str) -> bool:
+    """
+    Track active playback devices per user in cache (max MAX_CONCURRENT_STREAMS).
+    Returns True if allowed, False if user exceeds simultaneous stream limit.
+    """
+    key = f"active_streams_v1_{user_id}"
+    now = int(time.time())
+    cutoff = now - ACTIVE_STREAM_WINDOW_SECONDS
+    sessions = cache.get(key) or {}
+    if not isinstance(sessions, dict):
+        sessions = {}
+
+    active = {k: ts for k, ts in sessions.items() if isinstance(ts, (int, float)) and ts >= cutoff}
+    if device_id not in active and len(active) >= MAX_CONCURRENT_STREAMS:
+        return False
+
+    active[device_id] = now
+    cache.set(key, active, timeout=ACTIVE_STREAM_WINDOW_SECONDS * 2)
+    return True
+
+
+def local_stream_video(request, lesson_id: int):
+    """
+    Serve a local video file behind an HMAC-signed short-lived URL with HTTP 206 Range support.
+    Replaces Bunny CDN signed URLs during local SQLite testing.
+    """
+    token = request.GET.get('token', '')
+    exp = request.GET.get('exp', '')
+    uid = request.GET.get('uid', '')
+
+    if not token or not exp or not uid:
+        return HttpResponse('Missing signed stream parameters', status=403)
+
+    try:
+        uid_int = int(uid)
+    except (TypeError, ValueError):
+        return HttpResponse('Invalid stream user parameter', status=403)
+
+    if not verify_local_stream_token(lesson_id, uid_int, token, exp):
+        return HttpResponse('Signed stream URL expired or invalid', status=403)
+
+    try:
+        lesson = Lesson.objects.select_related('module__course').get(id=lesson_id)
+    except Lesson.DoesNotExist:
+        return HttpResponse('Lesson not found', status=404)
+
+    file_path = resolve_local_media_path(lesson.hls_playlist_path) or resolve_local_media_path(lesson.video_s3_key)
+    if not file_path:
+        media_root = Path(settings.MEDIA_ROOT) / 'local_videos'
+        lang_slug = (lesson.module.course.language or 'default').lower().replace(' ', '-')
+        for candidate in (
+            media_root / f"demo-{lang_slug}.mp4",
+            media_root / 'demo-default.mp4',
+        ):
+            if candidate.exists() and candidate.is_file():
+                file_path = candidate
+                break
+
+    if not file_path:
+        return HttpResponse(
+            'Media asset not found in local storage or Bunny CDN.',
+            status=404,
+            content_type='text/plain',
+        )
+
+    return serve_range_media_response(request, file_path)
 
 
 class MediaStreamingViewSet(viewsets.GenericViewSet):
-    """
-    ViewSet for media streaming operations.
-    """
-    
+    """ViewSet for learner media streaming operations."""
+
     permission_classes = [IsAuthenticated]
     serializer_class = StreamUrlResponseSerializer
-    
+    throttle_scope = 'stream'
+
     @action(detail=False, methods=['post'])
     def get_stream_url(self, request):
         """
-        Get signed streaming URL for a lesson.
-        
-        Requires active subscription or lesson preview access.
+        Get signed Bunny CDN (or local dev) streaming URL for a lesson.
+        Requires active subscription or free preview access and enforces concurrent stream limits.
         """
         serializer = StreamUrlRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         lesson_id = serializer.validated_data['lesson_id']
-        expire_minutes = serializer.validated_data.get('expire_minutes')
-        
+        expire_minutes = serializer.validated_data.get('expire_minutes') or 120
+
         try:
-            lesson = Lesson.objects.select_related('module__course').get(id=lesson_id)
+            lesson = Lesson.objects.select_related('module__course').get(id=lesson_id, is_published=True)
         except Lesson.DoesNotExist:
             return Response({
                 'success': False,
                 'error': {'code': 'not_found', 'message': 'Lesson not found'}
             }, status=status.HTTP_404_NOT_FOUND)
-        
-        # Check access permission
-        if not lesson.is_preview:
-            if not request.user.has_active_subscription() and not request.user.is_staff:
-                return Response({
-                    'success': False,
-                    'error': {
-                        'code': 'subscription_required',
-                        'message': 'Active subscription required to stream this lesson',
-                        'details': {'lesson_id': lesson_id}
+
+        if not _user_can_access_lesson(request.user, lesson):
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'subscription_required',
+                    'message': 'Active subscription required to stream this lesson',
+                    'details': {'lesson_id': lesson_id}
+                }
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        device_id = _device_fingerprint(request)
+        if not _register_active_stream(request.user.id, device_id):
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'concurrent_stream_limit',
+                    'message': f'Maximum {MAX_CONCURRENT_STREAMS} simultaneous video streams allowed per account.',
+                }
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        if not _bunny_configured():
+            token, exp = sign_local_stream_token(lesson.id, request.user.id, expire_minutes)
+            local_url = request.build_absolute_uri(
+                f"/api/v1/media/local-stream/{lesson.id}/?token={token}&exp={exp}&uid={request.user.id}"
+            )
+            return Response({
+                'success': True,
+                'data': {
+                    'stream_url': local_url,
+                    'stream_type': 'video/mp4',
+                    'expires_in_minutes': expire_minutes,
+                    'mode': 'local',
+                    'lesson': {
+                        'id': lesson.id,
+                        'title': lesson.title,
+                        'duration_seconds': lesson.duration_seconds,
                     }
-                }, status=status.HTTP_403_FORBIDDEN)
-        
-        if not lesson.hls_playlist_path:
+                }
+            })
+
+        media_path = lesson.hls_playlist_path or lesson.video_s3_key
+        if not media_path:
             return Response({
                 'success': False,
                 'error': {'code': 'no_video', 'message': 'Video not available for this lesson'}
             }, status=status.HTTP_404_NOT_FOUND)
 
-        cf_key_id = getattr(settings, 'CLOUDFRONT_KEY_ID', '')
-        cf_private_key = getattr(settings, 'CLOUDFRONT_PRIVATE_KEY', '')
-        cf_domain = getattr(settings, 'CLOUDFRONT_DOMAIN', '')
-        cloudfront_configured = bool(
-            cf_key_id
-            and '...' not in cf_key_id
-            and cf_domain
-            and cf_private_key
-            and '-----BEGIN' in cf_private_key
-            and '...' not in cf_private_key
-        )
-
-        if not cloudfront_configured:
-            # Local development / testing fallback with strict OTT access check already enforced above
-            demo_streams = [
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-            ]
-            sample_url = demo_streams[lesson.id % len(demo_streams)]
-            return Response({
-                'success': True,
-                'data': {
-                    'stream_url': sample_url,
-                    'stream_type': 'video/mp4',
-                    'expires_in_minutes': expire_minutes or 120,
-                    'lesson': {
-                        'id': lesson.id,
-                        'title': lesson.title,
-                        'duration_seconds': lesson.duration_seconds,
-                    }
-                }
-            })
-
         try:
-            signer = CloudFrontStreamSigner(
-                key_id=settings.CLOUDFRONT_KEY_ID,
-                private_key_pem=settings.CLOUDFRONT_PRIVATE_KEY,
-                domain=settings.CLOUDFRONT_DOMAIN
-            )
-
-            signed_url = signer.generate_signed_hls_url(lesson.hls_playlist_path, expire_minutes)
-
+            signer = BunnyStreamSigner()
+            signed_url = signer.generate_signed_hls_url(media_path, expire_minutes=expire_minutes)
+            stream_type = 'application/x-mpegURL' if str(media_path).lower().endswith('.m3u8') else 'video/mp4'
             return Response({
                 'success': True,
                 'data': {
                     'stream_url': signed_url,
-                    'stream_type': 'application/x-mpegURL',
-                    'expires_in_minutes': expire_minutes or 120,
+                    'stream_type': stream_type,
+                    'expires_in_minutes': expire_minutes,
+                    'mode': 'bunny',
                     'lesson': {
                         'id': lesson.id,
                         'title': lesson.title,
@@ -120,69 +233,6 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
                     }
                 }
             })
-
-        except Exception as e:
-            return Response({
-                'success': False,
-                'error': {'code': 'signing_error', 'message': str(e)}
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
-    @action(detail=False, methods=['post'])
-    def get_signed_cookies(self, request):
-        """
-        Get CloudFront signed cookies for HLS streaming.
-        
-        Alternative to signed URLs for clients that prefer cookies.
-        """
-        serializer = StreamUrlRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        lesson_id = serializer.validated_data['lesson_id']
-        expire_minutes = serializer.validated_data.get('expire_minutes')
-        
-        try:
-            lesson = Lesson.objects.get(id=lesson_id)
-        except Lesson.DoesNotExist:
-            return Response({
-                'success': False,
-                'error': {'code': 'not_found', 'message': 'Lesson not found'}
-            }, status=status.HTTP_404_NOT_FOUND)
-        
-        if not lesson.hls_playlist_path:
-            return Response({
-                'success': False,
-                'error': {'code': 'no_video', 'message': 'Video not available'}
-            }, status=status.HTTP_404_NOT_FOUND)
-        
-        # Check access
-        if not lesson.is_preview:
-            if not request.user.has_active_subscription() and not request.user.is_staff:
-                return Response({
-                    'success': False,
-                    'error': {
-                        'code': 'subscription_required',
-                        'message': 'Active subscription required'
-                    }
-                }, status=status.HTTP_403_FORBIDDEN)
-        
-        try:
-            signer = CloudFrontStreamSigner(
-                key_id=settings.CLOUDFRONT_KEY_ID,
-                private_key_pem=settings.CLOUDFRONT_PRIVATE_KEY,
-                domain=settings.CLOUDFRONT_DOMAIN
-            )
-            
-            cookies = signer.generate_signed_cookie(lesson.hls_playlist_path, expire_minutes)
-            
-            return Response({
-                'success': True,
-                'data': {
-                    'cookies': cookies,
-                    'domain': settings.CLOUDFRONT_DOMAIN,
-                    'expires_in_minutes': expire_minutes or 120,
-                }
-            })
-            
         except Exception as e:
             return Response({
                 'success': False,
@@ -191,53 +241,53 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
 
 
 class PlaybackTrackingViewSet(viewsets.GenericViewSet):
-    """
-    ViewSet for playback position tracking.
-    """
-    
+    """ViewSet for playback position tracking & active stream heartbeats."""
+
     permission_classes = [IsAuthenticated]
     serializer_class = PlaybackHeartbeatSerializer
-    
+
     @action(detail=False, methods=['post'])
     def heartbeat(self, request):
-        """
-        Update playback position (heartbeat every 10 seconds).
-        """
+        """Update playback position and refresh active concurrent stream lease."""
         from courses.models import UserProgress
-        
-        lesson_id = request.data.get('lesson_id')
-        position_seconds = request.data.get('position_seconds', 0)
-        watch_time_delta = request.data.get('watch_time_delta', 0)
-        
-        if not lesson_id:
-            return Response({
-                'success': False,
-                'error': {'code': 'missing_lesson', 'message': 'lesson_id required'}
-            }, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        serializer = PlaybackHeartbeatSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        lesson_id = serializer.validated_data['lesson_id']
+        position_seconds = serializer.validated_data.get('position_seconds', 0)
+        watch_time_delta = min(serializer.validated_data.get('watch_time_delta', 0), 30)
+
         try:
-            lesson = Lesson.objects.get(id=lesson_id)
+            lesson = Lesson.objects.select_related('module__course').get(id=lesson_id, is_published=True)
         except Lesson.DoesNotExist:
             return Response({
                 'success': False,
                 'error': {'code': 'not_found', 'message': 'Lesson not found'}
             }, status=status.HTTP_404_NOT_FOUND)
-        
+
+        if not _user_can_access_lesson(request.user, lesson):
+            return Response({
+                'success': False,
+                'error': {'code': 'subscription_required', 'message': 'Active subscription required'}
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        device_id = _device_fingerprint(request)
+        if not _register_active_stream(request.user.id, device_id):
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'concurrent_stream_limit',
+                    'message': f'Maximum {MAX_CONCURRENT_STREAMS} simultaneous video streams allowed per account.',
+                }
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         progress, _ = UserProgress.objects.get_or_create(
             user=request.user,
-            lesson=lesson
+            lesson=lesson,
         )
-        
         progress.update_position(position_seconds, watch_time_delta)
-        
-        # Update enrollment
-        from courses.models import CourseEnrollment
-        enrollment = CourseEnrollment.objects.filter(
-            user=request.user, course=lesson.course
-        ).first()
-        if enrollment:
-            enrollment.update_progress()
-        
+
         return Response({
             'success': True,
             'data': {
@@ -246,47 +296,41 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
                 'completed': progress.completed,
             }
         })
-    
+
     @action(detail=False, methods=['post'])
     def complete(self, request):
-        """
-        Mark lesson as completed.
-        """
+        """Mark lesson as completed."""
         from courses.models import UserProgress
-        
+
         lesson_id = request.data.get('lesson_id')
-        
         if not lesson_id:
             return Response({
                 'success': False,
                 'error': {'code': 'missing_lesson', 'message': 'lesson_id required'}
             }, status=status.HTTP_400_BAD_REQUEST)
-        
+
         try:
-            lesson = Lesson.objects.get(id=lesson_id)
+            lesson = Lesson.objects.select_related('module__course').get(id=lesson_id, is_published=True)
         except Lesson.DoesNotExist:
             return Response({
                 'success': False,
                 'error': {'code': 'not_found', 'message': 'Lesson not found'}
             }, status=status.HTTP_404_NOT_FOUND)
-        
+
+        if not _user_can_access_lesson(request.user, lesson):
+            return Response({
+                'success': False,
+                'error': {'code': 'subscription_required', 'message': 'Active subscription required'}
+            }, status=status.HTTP_403_FORBIDDEN)
+
         progress, _ = UserProgress.objects.get_or_create(
             user=request.user,
-            lesson=lesson
+            lesson=lesson,
         )
-        
         progress.mark_completed()
-        
-        # Update enrollment
-        from courses.models import CourseEnrollment
-        enrollment = CourseEnrollment.objects.filter(
-            user=request.user, course=lesson.course
-        ).first()
-        if enrollment:
-            enrollment.update_progress()
-        
+
         return Response({
             'success': True,
             'message': 'Lesson marked as completed',
-            'data': {'completed': True}
+            'data': {'completed': True, 'completion_percentage': 100}
         })

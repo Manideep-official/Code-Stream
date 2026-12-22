@@ -116,6 +116,15 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
             and settings.STRIPE_SECRET_KEY != 'sk_test_placeholder'
         )
         if not stripe_configured:
+            if not getattr(settings, 'DEBUG', False):
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'payment_unavailable',
+                        'message': 'Payment processing is not configured in this environment.',
+                    }
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
             session_id = f"local_sess_{uuid.uuid4().hex[:12]}"
             customer_id = user.stripe_customer_id or f"cus_local_{user.id}"
             if not user.stripe_customer_id:
@@ -301,6 +310,12 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
 
             subscription.cancel_at_period_end = True
             subscription.save(update_fields=['cancel_at_period_end', 'updated_at'])
+            SubscriptionEvent.objects.create(
+                subscription=subscription,
+                event_type=SubscriptionEvent.EventType.CANCELED,
+                description='Subscription scheduled to cancel at end of period',
+                metadata={'cancel_at_period_end': True, 'user_id': request.user.id},
+            )
             cache.delete(f"user_sub_active_{request.user.id}")
 
             return Response({
@@ -348,6 +363,12 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
 
             subscription.cancel_at_period_end = False
             subscription.save(update_fields=['cancel_at_period_end', 'updated_at'])
+            SubscriptionEvent.objects.create(
+                subscription=subscription,
+                event_type=SubscriptionEvent.EventType.UPDATED,
+                description='Subscription reactivated before period end',
+                metadata={'cancel_at_period_end': False, 'user_id': request.user.id},
+            )
             cache.delete(f"user_sub_active_{request.user.id}")
 
             return Response({
@@ -365,14 +386,29 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
                 }
             }, status=status.HTTP_400_BAD_REQUEST)
 
+    @action(detail=False, methods=['get'])
+    def my_events(self, request):
+        """Get billing & audit events for the current user's subscriptions."""
+        events = SubscriptionEvent.objects.filter(
+            subscription__user=request.user
+        ).select_related('subscription', 'subscription__plan').order_by('-created_at')[:50]
+        return Response({
+            'success': True,
+            'data': SubscriptionEventSerializer(events, many=True).data,
+        })
 
 class SubscriptionEventViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    ViewSet for subscription events (admin only).
+    ViewSet for the current user's subscription events.
     """
-    queryset = SubscriptionEvent.objects.all().select_related('subscription__user', 'subscription__plan')
+    queryset = SubscriptionEvent.objects.none()
     serializer_class = SubscriptionEventSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [permissions.IsAuthenticated]
     filterset_fields = ['event_type', 'subscription']
     ordering_fields = ['created_at']
     ordering = ['-created_at']
+
+    def get_queryset(self):
+        return SubscriptionEvent.objects.filter(
+            subscription__user=self.request.user
+        ).select_related('subscription', 'subscription__plan')

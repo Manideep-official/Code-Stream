@@ -1,5 +1,5 @@
 """
-Views for Users app - Authentication and Profile Management.
+Views for Users app - Authentication and Read-Only Learner Profile Management.
 """
 
 from rest_framework import status, viewsets, permissions
@@ -9,9 +9,9 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
-from django.utils import timezone
 
 from .serializers import (
+    IMMUTABLE_PROFILE_FIELDS,
     UserSerializer,
     UserUpdateSerializer,
     RegisterSerializer,
@@ -24,20 +24,28 @@ from .serializers import (
 User = get_user_model()
 
 
+def _blacklist_all_user_tokens(user) -> None:
+    """Revoke all outstanding refresh tokens for a user."""
+    try:
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
+        for outstanding in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=outstanding)
+    except Exception:
+        pass
+
+
 class CustomTokenObtainPairView(TokenObtainPairView):
-    """
-    Custom token obtain pair view that adds user info to response.
-    """
-    
+    """Custom token obtain pair view that adds learner info to response."""
+
+    throttle_scope = 'auth'
+
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
-        
+
         if response.status_code == 200:
-            # Get user from request
             email = request.data.get('email')
             try:
                 user = User.objects.get(email__iexact=email)
-                # Update last login IP
                 x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
                 if x_forwarded_for:
                     ip = x_forwarded_for.split(',')[0].strip()
@@ -45,47 +53,41 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                     ip = request.META.get('REMOTE_ADDR')
                 user.last_login_ip = ip
                 user.save(update_fields=['last_login_ip'])
-                
-                # Add user info to response
                 response.data['user'] = UserSerializer(user).data
             except User.DoesNotExist:
                 pass
-        
+
         return response
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    """
-    Custom token refresh view with rotation tracking.
-    """
-    pass
+    """Custom token refresh view with rotation tracking."""
+
+    throttle_scope = 'auth'
 
 
 class AuthViewSet(viewsets.GenericViewSet):
     """
-    ViewSet for authentication operations:
+    ViewSet for learner authentication operations:
     - register
-    - login (via TokenObtainPairView)
     - logout
-    - password change
-    - password reset
-    - email verification
+    - change_password (requires current/previous password)
+    - request_password_reset / confirm_password_reset
+    - verify_email / resend_verification
     """
     permission_classes = [permissions.AllowAny]
     serializer_class = RegisterSerializer
-    
+    throttle_scope = 'auth'
+
     @action(detail=False, methods=['post'])
     def register(self, request):
-        """
-        Register a new user.
-        """
+        """Register a new learner account with immutable initial details and mobile number."""
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        
-        # Generate tokens for immediate login
+
         refresh = RefreshToken.for_user(user)
-        
+
         return Response({
             'success': True,
             'message': _('Registration successful. Please verify your email.'),
@@ -95,33 +97,29 @@ class AuthViewSet(viewsets.GenericViewSet):
                 'refresh': str(refresh),
             }
         }, status=status.HTTP_201_CREATED)
-    
+
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def logout(self, request):
-        """
-        Logout - blacklist the refresh token.
-        """
+        """Logout - blacklist the refresh token."""
         try:
             refresh_token = request.data.get('refresh')
             if refresh_token:
                 token = RefreshToken(refresh_token)
                 token.blacklist()
         except Exception:
-            pass  # Token might already be blacklisted or invalid
-        
+            pass
+
         return Response({
             'success': True,
             'message': _('Successfully logged out'),
         })
-    
+
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def change_password(self, request):
-        """
-        Change user password.
-        """
+        """Change password after verifying the previous/current password."""
         serializer = ChangePasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         user = request.user
         if not user.check_password(serializer.validated_data['old_password']):
             return Response({
@@ -131,29 +129,30 @@ class AuthViewSet(viewsets.GenericViewSet):
                     'message': _('Current password is incorrect'),
                 }
             }, status=status.HTTP_400_BAD_REQUEST)
-        
+
         user.set_password(serializer.validated_data['new_password'])
-        user.save()
-        
-        # Blacklist all existing tokens for security
-        # (In production, you might want to keep the current session)
-        
+        user.save(update_fields=['password', 'updated_at'])
+
+        _blacklist_all_user_tokens(user)
+
+        refresh = RefreshToken.for_user(user)
         return Response({
             'success': True,
             'message': _('Password changed successfully'),
+            'data': {
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+            }
         })
-    
+
     @action(detail=False, methods=['post'])
     def request_password_reset(self, request):
-        """
-        Request password reset email.
-        """
+        """Request password reset email."""
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data['email']
 
-        # Generate token and send email if user exists (prevent enumeration in message)
         from .tasks import send_password_reset_email
         user_exists = User.objects.filter(email__iexact=email, is_active=True).exists()
         if user_exists:
@@ -166,9 +165,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def confirm_password_reset(self, request):
-        """
-        Confirm password reset with token stored in cache.
-        """
+        """Confirm password reset with token stored in cache and revoke old tokens."""
         from django.core.cache import cache
 
         serializer = PasswordResetConfirmSerializer(data=request.data)
@@ -188,10 +185,11 @@ class AuthViewSet(viewsets.GenericViewSet):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            user = User.objects.get(email__iexact=email)
+            user = User.objects.get(email__iexact=email, is_active=True)
             user.set_password(new_password)
             user.save(update_fields=['password', 'updated_at'])
             cache.delete(f"password_reset_{token}")
+            _blacklist_all_user_tokens(user)
         except User.DoesNotExist:
             return Response({
                 'success': False,
@@ -205,9 +203,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def verify_email(self, request):
-        """
-        Verify email with token stored in cache.
-        """
+        """Verify email with single-use token stored in cache."""
         from django.core.cache import cache
 
         serializer = EmailVerificationSerializer(data=request.data)
@@ -225,7 +221,7 @@ class AuthViewSet(viewsets.GenericViewSet):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            user = User.objects.get(email__iexact=email)
+            user = User.objects.get(email__iexact=email, is_active=True)
             user.is_email_verified = True
             user.save(update_fields=['is_email_verified', 'updated_at'])
             cache.delete(f"email_verify_{token}")
@@ -242,13 +238,11 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def resend_verification(self, request):
-        """
-        Resend verification email.
-        """
+        """Resend verification email."""
         from .tasks import send_email_verification
 
         email = request.data.get('email') or (request.user.email if request.user.is_authenticated else None)
-        if email and User.objects.filter(email__iexact=email).exists():
+        if email and User.objects.filter(email__iexact=email, is_active=True).exists():
             send_email_verification.delay(email)
 
         return Response({
@@ -258,9 +252,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def delete_account(self, request):
-        """
-        Deactivate/soft-delete current user account after password confirmation.
-        """
+        """Deactivate current user account after password confirmation and revoke tokens."""
         password = request.data.get('password')
         if not password or not request.user.check_password(password):
             return Response({
@@ -271,162 +263,165 @@ class AuthViewSet(viewsets.GenericViewSet):
         user = request.user
         user.is_active = False
         user.save(update_fields=['is_active', 'updated_at'])
+        _blacklist_all_user_tokens(user)
         return Response({
             'success': True,
             'message': _('Account deactivated successfully'),
         })
 
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def dev_outbox(self, request):
+        """Inspect emails captured by the local dev outbox (DEBUG only)."""
+        from django.conf import settings
+        from core.email_outbox import list_emails
 
-class UserViewSet(viewsets.ModelViewSet):
+        if not getattr(settings, 'DEBUG', False):
+            return Response(
+                {'success': False, 'error': {'code': 'forbidden', 'message': 'Disabled in production'}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        recipient = request.query_params.get('email')
+        return Response({'success': True, 'data': list_emails(recipient=recipient, limit=25)})
+
+    @action(detail=False, methods=['delete'], permission_classes=[permissions.AllowAny])
+    def clear_dev_outbox(self, request):
+        """Clear local dev outbox (DEBUG only)."""
+        from django.conf import settings
+        from core.email_outbox import clear_emails
+
+        if not getattr(settings, 'DEBUG', False):
+            return Response(
+                {'success': False, 'error': {'code': 'forbidden', 'message': 'Disabled in production'}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        clear_emails()
+        return Response({'success': True, 'message': 'Local outbox cleared'})
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def social_redirect(self, request, provider=None):
+        """OAuth redirect (local simulation only available in DEBUG mode)."""
+        import secrets
+        from urllib.parse import quote
+        from django.conf import settings
+        from django.core.cache import cache
+        from django.shortcuts import redirect
+
+        allowed = {'github', 'google'}
+        if provider not in allowed:
+            return Response({'success': False, 'error': {'code': 'invalid_provider', 'message': 'Unsupported OAuth provider'}}, status=status.HTTP_400_BAD_REQUEST)
+
+        next_url = request.query_params.get('next', '/dashboard')
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
+        if getattr(settings, 'DEBUG', False):
+            code = f"local_{provider}_{secrets.token_urlsafe(12)}"
+            state = secrets.token_urlsafe(8)
+            cache.set(f"oauth_code_{code}", {'provider': provider, 'state': state, 'next': next_url}, timeout=300)
+            return redirect(f"{frontend_url}/auth/callback?provider={provider}&code={code}&state={state}&next={quote(next_url)}")
+
+        return Response({
+            'success': False,
+            'error': {'code': 'oauth_not_configured', 'message': f'{provider.title()} OAuth is not configured in this environment.'}
+        }, status=status.HTTP_501_NOT_IMPLEMENTED)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
+    def social_complete(self, request):
+        """Exchange one-time OAuth authorization code for JWT tokens (DEBUG only)."""
+        from django.conf import settings
+        from django.core.cache import cache
+
+        provider = (request.data.get('provider') or 'github').lower()
+        code = request.data.get('code') or ''
+        if not code:
+            return Response({'success': False, 'error': {'code': 'missing_code', 'message': 'Authorization code is required'}}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not getattr(settings, 'DEBUG', False):
+            return Response({
+                'success': False,
+                'error': {'code': 'oauth_not_configured', 'message': 'OAuth callback simulation is disabled in production.'}
+            }, status=status.HTTP_501_NOT_IMPLEMENTED)
+
+        cached = cache.get(f"oauth_code_{code}")
+        if not cached:
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_code', 'message': 'OAuth code is invalid or expired. Please try again.'}
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        cache.delete(f"oauth_code_{code}")
+        email = f"{provider}.demo@codestream.io"
+        user, created = User.objects.get_or_create(
+            email=email,
+            defaults={
+                'first_name': provider.title(),
+                'last_name': 'Learner',
+                'role': User.Role.STUDENT,
+                'is_email_verified': True,
+            }
+        )
+        if created:
+            user.set_unusable_password()
+            user.save()
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'success': True,
+            'message': _('Signed in with %(provider)s') % {'provider': provider.title()},
+            'data': {
+                'user': UserSerializer(user).data,
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+            }
+        })
+
+
+class UserViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    ViewSet for user profile management.
+    Strictly scoped learner self-profile ViewSet.
+    - Users can only view their own account.
+    - Identity details (name, email, mobile number) cannot be modified after signup.
+    - Only playback/notification preferences may be updated via update_me.
     """
-    queryset = User.objects.all()
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ['get', 'patch', 'head', 'options']
     lookup_field = 'id'
-    
+
     def get_queryset(self):
-        # Users can only access their own profile unless admin
-        if self.request.user.is_admin_user or self.request.user.is_staff:
-            return User.objects.all().order_by('-created_at')
         return User.objects.filter(id=self.request.user.id)
 
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
-    def toggle_subscription(self, request, id=None):
-        """
-        Admin helper to grant or revoke an OTT all-access subscription for a user.
-        """
-        from datetime import timedelta
-        from django.core.cache import cache
-        from subscriptions.models import Subscription, SubscriptionPlan
-        import uuid
-
-        target_user = self.get_object()
-        active_sub = target_user.subscriptions.filter(
-            status__in=[Subscription.Status.ACTIVE, Subscription.Status.TRIALING],
-            current_period_end__gt=timezone.now(),
-        ).first()
-
-        if active_sub:
-            active_sub.status = Subscription.Status.CANCELED
-            active_sub.canceled_at = timezone.now()
-            active_sub.save(update_fields=['status', 'canceled_at', 'updated_at'])
-            cache.delete(f"user_sub_active_{target_user.id}")
-            return Response({
-                'success': True,
-                'message': _('Subscription revoked'),
-                'data': UserSerializer(target_user).data,
-            })
-
-        plan = SubscriptionPlan.objects.filter(is_active=True).first()
-        if not plan:
-            plan = SubscriptionPlan.objects.create(
-                name='Monthly All-Access',
-                stripe_price_id='price_monthly_test_001',
-                interval=SubscriptionPlan.Interval.MONTH,
-                price=19.99,
-            )
-
-        Subscription.objects.create(
-            user=target_user,
-            plan=plan,
-            stripe_subscription_id=f"sub_admin_{target_user.id}_{uuid.uuid4().hex[:8]}",
-            stripe_customer_id=target_user.stripe_customer_id or f"cus_admin_{target_user.id}",
-            status=Subscription.Status.ACTIVE,
-            current_period_start=timezone.now(),
-            current_period_end=timezone.now() + timedelta(days=30),
-        )
-        cache.delete(f"user_sub_active_{target_user.id}")
-        return Response({
-            'success': True,
-            'message': _('All-access subscription granted'),
-            'data': UserSerializer(target_user).data,
-        })
-    
-    def get_serializer_class(self):
-        if self.action in ['update', 'partial_update']:
-            return UserUpdateSerializer
-        return UserSerializer
-
-    @action(detail=True, methods=['patch'], permission_classes=[permissions.IsAdminUser])
-    def admin_update(self, request, id=None):
-        """
-        Admin endpoint to update user role or active status.
-        """
-        target_user = self.get_object()
-        role = request.data.get('role')
-        is_active = request.data.get('is_active')
-
-        update_fields = []
-        if role in [User.Role.STUDENT, User.Role.INSTRUCTOR, User.Role.ADMIN]:
-            target_user.role = role
-            target_user.is_staff = (role == User.Role.ADMIN)
-            update_fields.extend(['role', 'is_staff'])
-        if isinstance(is_active, bool):
-            target_user.is_active = is_active
-            update_fields.append('is_active')
-
-        if update_fields:
-            target_user.save(update_fields=update_fields + ['updated_at'])
-
-        return Response({
-            'success': True,
-            'message': _('User updated successfully'),
-            'data': UserSerializer(target_user).data,
-        })
-    
     @action(detail=False, methods=['get'])
     def me(self, request):
-        """
-        Get current user's profile.
-        """
+        """Get current authenticated user's profile."""
         serializer = self.get_serializer(request.user)
         return Response({
             'success': True,
             'data': serializer.data,
         })
-    
+
     @action(detail=False, methods=['patch'])
     def update_me(self, request):
         """
-        Update current user's profile.
+        Update non-identity playback/notification preferences only.
+        Rejects attempts to alter registration details (name, email, phone, role).
         """
+        attempted_immutable = IMMUTABLE_PROFILE_FIELDS.intersection(set(request.data.keys()))
+        if attempted_immutable:
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'immutable_profile',
+                    'message': _('Account details entered at registration cannot be modified.'),
+                    'details': {'blocked_fields': sorted(attempted_immutable)},
+                }
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         serializer = UserUpdateSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        
+
         return Response({
             'success': True,
-            'message': _('Profile updated successfully'),
+            'message': _('Preferences updated successfully'),
             'data': UserSerializer(request.user).data,
-        })
-    
-    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAdminUser])
-    def stats(self, request):
-        """
-        Get user statistics (admin only).
-        """
-        from django.db.models import Count
-        from django.utils import timezone
-        from datetime import timedelta
-        
-        now = timezone.now()
-        thirty_days_ago = now - timedelta(days=30)
-        
-        stats = {
-            'total_users': User.objects.count(),
-            'active_users': User.objects.filter(is_active=True).count(),
-            'new_users_30d': User.objects.filter(created_at__gte=thirty_days_ago).count(),
-            'by_role': dict(User.objects.values_list('role').annotate(count=Count('id'))),
-            'verified_emails': User.objects.filter(is_email_verified=True).count(),
-            'with_subscription': User.objects.filter(
-                subscriptions__status__in=['active', 'trialing'],
-                subscriptions__current_period_end__gt=now
-            ).distinct().count(),
-        }
-        
-        return Response({
-            'success': True,
-            'data': stats,
         })

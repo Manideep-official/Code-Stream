@@ -1,10 +1,8 @@
 'use client'
 
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
@@ -13,22 +11,11 @@ import { Avatar } from '../../components/ui/Avatar'
 import { MainLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { Calendar, Trophy, BookOpen, CheckCircle, Clock, Edit, Globe, ExternalLink, PlayCircle } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { Calendar, Trophy, BookOpen, CheckCircle, Clock, Phone, ExternalLink, PlayCircle } from 'lucide-react'
 import { formatDate, formatDurationShort, cn } from '../../lib/utils'
 
 export function ProfilePage() {
-  const { user, updateUser } = useAuthStore()
-  const [editing, setEditing] = useState(false)
-  const [formData, setFormData] = useState({
-    first_name: user?.first_name || '',
-    last_name: user?.last_name || '',
-    email: user?.email || '',
-    bio: user?.bio || '',
-    avatar: user?.avatar || '',
-    country: user?.country || '',
-    phone: user?.phone || '',
-  })
+  const { user, hasActiveSubscription } = useAuthStore()
 
   const { data: enrollmentsData } = useQuery({
     queryKey: queryKeys.enrollments.list,
@@ -53,97 +40,47 @@ export function ProfilePage() {
   const totalSecondsWatched = progressList.reduce((acc: number, p: any) => acc + (p.watch_time_seconds || 0), 0)
   const hoursLearned = (totalSecondsWatched / 3600).toFixed(1)
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      const response = await api.updateProfile(formData)
-      if (response.success) {
-        updateUser(response.data)
-        setEditing(false)
-        toast.success('Profile updated')
-      } else {
-        toast.error(response.error?.message || 'Failed to update')
-      }
-    } catch {
-      toast.error('Failed to update profile')
-    }
-  }
-
-  const handleCancel = () => {
-    setFormData({
-      first_name: user?.first_name || '',
-      last_name: user?.last_name || '',
-      email: user?.email || '',
-      bio: user?.bio || '',
-      avatar: user?.avatar || '',
-      country: user?.country || '',
-      phone: user?.phone || '',
-    })
-    setEditing(false)
-  }
-
   return (
     <MainLayout>
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 max-w-4xl">
-        {/* Profile Header */}
+        {/* Read-Only Learner Profile Header */}
         <Card className="mb-6" padding="none">
           <div className="flex flex-col lg:flex-row lg:items-center gap-6 p-6">
             <Avatar
               src={user?.avatar}
               name={user?.full_name || user?.email}
               size="2xl"
-              status={user?.has_active_subscription ? 'online' : 'offline'}
+              status={hasActiveSubscription ? 'online' : 'offline'}
             />
             <div className="flex-1 text-center lg:text-left">
               <div className="flex flex-wrap items-center gap-2 justify-center lg:justify-start mb-2">
                 <h1 className="text-3xl font-bold text-navy-900">{user?.full_name || user?.email}</h1>
-                {user?.has_active_subscription && (
+                {hasActiveSubscription ? (
                   <Badge variant="success" className="gap-1">
                     <CheckCircle className="h-3 w-3" />
-                    Active Subscriber
+                    Subscribed Member
                   </Badge>
+                ) : (
+                  <Badge variant="outline">Viewer</Badge>
                 )}
-                {user?.role === 'instructor' && <Badge variant="primary">Instructor</Badge>}
-                {user?.role === 'admin' && <Badge variant="error">Admin</Badge>}
               </div>
               <p className="text-text-secondary mb-2">{user?.email}</p>
-              {user?.bio && <p className="text-sm text-text-muted mb-3">{user.bio}</p>}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-sm text-text-muted">
                 <span className="flex items-center gap-1"><Calendar className="h-4 w-4" /> Joined {user?.created_at ? formatDate(user.created_at) : 'recently'}</span>
-                <span className="flex items-center gap-1"><Globe className="h-4 w-4" /> {user?.country || 'Global'}</span>
+                {user?.phone && (
+                  <span className="flex items-center gap-1"><Phone className="h-4 w-4" /> {user.phone}</span>
+                )}
               </div>
             </div>
             <div className="flex gap-3">
-              <Button variant="outline" onClick={() => setEditing(!editing)}>
-                <Edit className="h-4 w-4 mr-2" /> {editing ? 'Close' : 'Edit Profile'}
-              </Button>
               <Button asChild variant="primary">
-                <Link to="/settings">Settings</Link>
+                <Link to="/settings">Settings & Security</Link>
               </Button>
             </div>
           </div>
-
-          {editing && (
-            <form onSubmit={handleSave} className="p-6 border-t border-border-primary space-y-4 bg-bg-secondary/50">
-              <div className="grid grid-cols-2 gap-4">
-                <Input label="First Name" value={formData.first_name} onChange={(e) => setFormData({ ...formData, first_name: e.target.value })} />
-                <Input label="Last Name" value={formData.last_name} onChange={(e) => setFormData({ ...formData, last_name: e.target.value })} />
-              </div>
-              <Input label="Email" type="email" value={formData.email} disabled />
-              <Input label="Bio" value={formData.bio} onChange={(e) => setFormData({ ...formData, bio: e.target.value })} placeholder="Tell us about yourself..." />
-              <div className="grid grid-cols-2 gap-4">
-                <Input label="Country (2-letter)" value={formData.country} maxLength={2} onChange={(e) => setFormData({ ...formData, country: e.target.value.toUpperCase() })} placeholder="US" />
-                <Input label="Phone" type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="+1 (555) 000-0000" />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <Button type="button" variant="ghost" onClick={handleCancel}>Cancel</Button>
-                <Button type="submit">Save Changes</Button>
-              </div>
-            </form>
-          )}
         </Card>
 
-        {/* Real Stats Overview */}
+        {/* Stats Overview */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <StatCard label="Courses Enrolled" value={enrollments.length} icon={BookOpen} color="text-primary-600" />
           <StatCard label="Completed" value={completedCourses.length} icon={CheckCircle} color="text-success-500" />

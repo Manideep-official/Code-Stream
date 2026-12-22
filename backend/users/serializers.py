@@ -2,56 +2,78 @@
 Serializers for Users app.
 """
 
+import re
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
 User = get_user_model()
 
+IMMUTABLE_PROFILE_FIELDS = {
+    'first_name', 'last_name', 'email', 'phone',
+    'bio', 'avatar', 'country', 'role',
+    'is_staff', 'is_superuser', 'is_active', 'is_email_verified',
+}
+
 
 class UserSerializer(serializers.ModelSerializer):
-    """Serializer for user profile (read-only for most fields)."""
-    
+    """Serializer for learner account profile (all identity fields are read-only)."""
+
     full_name = serializers.CharField(source='get_full_name', read_only=True)
     has_active_subscription = serializers.SerializerMethodField()
-    
+    account_tier = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'full_name',
-            'role', 'is_email_verified', 'bio', 'avatar', 'country',
-            'phone', 'preferences', 'has_active_subscription',
+            'phone', 'role', 'account_tier', 'is_email_verified',
+            'preferences', 'has_active_subscription',
             'created_at', 'updated_at',
         ]
-        read_only_fields = [
-            'id', 'email', 'role', 'is_email_verified', 'created_at', 'updated_at',
-            'has_active_subscription',
-        ]
-    
+        read_only_fields = fields
+
     def get_has_active_subscription(self, obj):
         return obj.has_active_subscription()
 
+    def get_account_tier(self, obj):
+        return 'subscriber' if obj.has_active_subscription() else 'viewer'
+
 
 class UserUpdateSerializer(serializers.ModelSerializer):
-    """Serializer for updating user profile."""
-    
+    """
+    Serializer for updating non-identity user preferences only.
+    Personal registration fields (name, email, mobile number) are immutable.
+    """
+
     class Meta:
         model = User
-        fields = [
-            'first_name', 'last_name', 'bio', 'avatar', 'country',
-            'phone', 'preferences',
-        ]
-    
+        fields = ['preferences']
+
     def validate_preferences(self, value):
-        """Validate preferences JSON structure."""
+        """Validate preferences JSON structure and enforce light-only theme."""
         if not isinstance(value, dict):
             raise serializers.ValidationError(_('Preferences must be a JSON object'))
-        return value
+        sanitized = dict(value)
+        sanitized['theme'] = 'light'
+        return sanitized
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    """Serializer for user registration."""
-    
+    """
+    Serializer for learner registration.
+    Collects first name, last name, email, and mobile number upfront;
+    those details remain locked after account creation.
+    """
+
+    first_name = serializers.CharField(required=True, min_length=2, max_length=150)
+    last_name = serializers.CharField(required=True, min_length=2, max_length=150)
+    phone = serializers.CharField(
+        required=True,
+        min_length=7,
+        max_length=20,
+        help_text=_('Mobile number (cannot be edited after registration)'),
+    )
     password = serializers.CharField(
         write_only=True,
         min_length=8,
@@ -63,25 +85,42 @@ class RegisterSerializer(serializers.ModelSerializer):
         style={'input_type': 'password'},
         help_text=_('Confirm password')
     )
-    
+
     class Meta:
         model = User
-        fields = ['email', 'password', 'password_confirm', 'first_name', 'last_name']
-    
+        fields = ['email', 'password', 'password_confirm', 'first_name', 'last_name', 'phone']
+
+    def validate_email(self, value):
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
+            raise serializers.ValidationError(_('An account with this email already exists'))
+        return normalized
+
+    def validate_phone(self, value):
+        cleaned = re.sub(r'\s+', ' ', (value or '').strip())
+        digits = re.sub(r'\D', '', cleaned)
+        if not re.match(r'^\+?[0-9\-\s()]{7,20}$', cleaned) or len(digits) < 7 or len(digits) > 15:
+            raise serializers.ValidationError(_('Enter a valid mobile number (7–15 digits)'))
+        return cleaned
+
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({'password_confirm': _('Passwords do not match')})
         return attrs
-    
+
     def create(self, validated_data):
         validated_data.pop('password_confirm')
+        # Always force learner role with zero privileged flags
+        validated_data['role'] = User.Role.STUDENT
+        validated_data['first_name'] = validated_data['first_name'].strip()
+        validated_data['last_name'] = validated_data['last_name'].strip()
         user = User.objects.create_user(**validated_data)
         return user
 
 
 class ChangePasswordSerializer(serializers.Serializer):
-    """Serializer for changing password."""
-    
+    """Serializer for changing password using current/previous password."""
+
     old_password = serializers.CharField(required=True, style={'input_type': 'password'})
     new_password = serializers.CharField(
         required=True,
@@ -92,7 +131,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         required=True,
         style={'input_type': 'password'},
     )
-    
+
     def validate(self, attrs):
         if attrs['new_password'] != attrs['new_password_confirm']:
             raise serializers.ValidationError({'new_password_confirm': _('Passwords do not match')})
@@ -101,19 +140,19 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class EmailVerificationSerializer(serializers.Serializer):
     """Serializer for email verification token."""
-    
+
     token = serializers.CharField(required=True)
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     """Serializer for requesting password reset."""
-    
+
     email = serializers.EmailField(required=True)
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
     """Serializer for confirming password reset."""
-    
+
     token = serializers.CharField(required=True)
     new_password = serializers.CharField(
         required=True,
@@ -124,7 +163,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         required=True,
         style={'input_type': 'password'},
     )
-    
+
     def validate(self, attrs):
         if attrs['new_password'] != attrs['new_password_confirm']:
             raise serializers.ValidationError({'new_password_confirm': _('Passwords do not match')})

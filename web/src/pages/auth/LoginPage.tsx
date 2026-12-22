@@ -108,7 +108,7 @@ export function LoginPage() {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-sm font-medium text-text-secondary">Password</label>
+              <label htmlFor="login-password" className="block text-sm font-medium text-text-secondary">Password</label>
               <Link
                 to="/forgot-password"
                 className="text-sm text-primary-500 hover:text-primary-400 transition-colors"
@@ -117,7 +117,7 @@ export function LoginPage() {
               </Link>
             </div>
             <Input
-              label="Password"
+              id="login-password"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -129,7 +129,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text-primary transition-colors"
+                  className="text-text-muted hover:text-text-primary transition-colors pointer-events-auto cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -194,6 +194,34 @@ export function LoginPage() {
             Create one
           </Link>
         </p>
+
+        {/* Local Dev Quick-Fill (development builds only; Subscriber & Viewer accounts) */}
+        {import.meta.env.DEV && (
+          <div className="mt-6 pt-5 border-t border-border-primary">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-text-muted text-center mb-2.5">
+              Local Test Accounts (Click to Fill)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Subscriber', email: 'subscriber@codestream.io', pass: 'Subscriber123!' },
+                { label: 'Viewer (Free)', email: 'freeuser@codestream.io', pass: 'FreeUser123!' },
+              ].map((acct) => (
+                <button
+                  key={acct.label}
+                  type="button"
+                  onClick={() => {
+                    setEmail(acct.email)
+                    setPassword(acct.pass)
+                    setErrors({})
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-border-primary bg-bg-secondary text-xs font-semibold text-text-secondary hover:border-primary-400 hover:text-primary-600 transition-colors cursor-pointer"
+                >
+                  {acct.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   )

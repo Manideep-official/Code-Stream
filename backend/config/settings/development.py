@@ -32,11 +32,14 @@ DEBUG_TOOLBAR_CONFIG = {
     'SHOW_TOOLBAR_CALLBACK': lambda request: DEBUG and not TESTING,
 }
 
-# Email backend for development (console)
+# Email backend for development (console + local JSON outbox)
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:5173')
+LOCAL_MODE = env.bool('LOCAL_MODE', default=True)
 
 # CORS for development
 CORS_ALLOW_ALL_ORIGINS = True
+ALLOWED_HOSTS = ['*']
 
 # Database: Support SQLite for testing/development without requiring PostgreSQL running
 USE_SQLITE = env.bool('USE_SQLITE', default=True)

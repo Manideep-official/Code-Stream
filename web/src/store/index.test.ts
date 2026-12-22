@@ -85,7 +85,7 @@ describe('UI Store', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useUIStore.setState({
-      theme: 'system',
+      theme: 'light',
       sidebarOpen: false,
       sidebarCollapsed: false,
       toasts: [],
@@ -125,9 +125,8 @@ describe('UI Store', () => {
     expect(useUIStore.getState().modals.test?.isOpen).toBe(false)
   })
 
-  it('sets theme', () => {
-    useUIStore.getState().setTheme('dark')
-    expect(useUIStore.getState().theme).toBe('dark')
+  it('keeps theme fixed to light mode', () => {
+    expect(useUIStore.getState().theme).toBe('light')
   })
 })
 

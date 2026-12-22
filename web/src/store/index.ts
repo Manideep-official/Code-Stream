@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { User, UserPreferences, Theme } from '../types'
+import type { User, UserPreferences } from '../types'
 import { setMemoryAccessToken, getMemoryAccessToken, clearTokens } from '../utils/authStorage'
 
 // Auth Store
@@ -83,14 +83,13 @@ export const useAuthStore = create<AuthState>()(
   )
 )
 
-// UI Store
+// UI Store (Light-only theme enforced across the platform)
 interface UIState {
-  theme: Theme
+  theme: 'light'
   sidebarOpen: boolean
   sidebarCollapsed: boolean
   toasts: Toast[]
   modals: Record<string, ModalState>
-  setTheme: (theme: Theme) => void
   toggleSidebar: () => void
   setSidebarOpen: (open: boolean) => void
   setSidebarCollapsed: (collapsed: boolean) => void
@@ -115,13 +114,11 @@ export interface ModalState {
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
-      theme: 'system',
+      theme: 'light',
       sidebarOpen: false,
       sidebarCollapsed: false,
       toasts: [],
       modals: {},
-
-      setTheme: (theme) => set({ theme }),
 
       toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
 
@@ -153,7 +150,6 @@ export const useUIStore = create<UIState>()(
       name: 'codestream-ui',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
-        theme: state.theme,
         sidebarCollapsed: state.sidebarCollapsed,
       }),
     }

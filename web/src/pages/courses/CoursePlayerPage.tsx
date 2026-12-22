@@ -67,9 +67,8 @@ export function CoursePlayerPage() {
   const queryClient = useQueryClient()
   const initialLessonId = searchParams.get('lesson') ? parseInt(searchParams.get('lesson')!, 10) : null
 
-  const { user, hasActiveSubscription } = useAuthStore()
-  const isAdmin = user?.role === 'admin'
-  const canAccessPaid = hasActiveSubscription || isAdmin
+  const { hasActiveSubscription } = useAuthStore()
+  const canAccessPaid = hasActiveSubscription
 
   const {
     currentTime,
@@ -180,10 +179,15 @@ export function CoursePlayerPage() {
       }
 
       const videoEl = document.createElement('video-js')
-      videoEl.className = 'vjs-big-play-centered vjs-16-9'
+      videoEl.className = 'vjs-big-play-centered vjs-16-9 select-none'
       videoEl.setAttribute('controls', 'true')
+      videoEl.setAttribute('controlsList', 'nodownload')
       videoEl.setAttribute('preload', 'metadata')
+      videoEl.addEventListener('contextmenu', (e) => e.preventDefault())
       if (poster) videoEl.setAttribute('poster', poster)
+      videoContainerRef.current.oncontextmenu = (e) => {
+        e.preventDefault()
+      }
       videoContainerRef.current.innerHTML = ''
       videoContainerRef.current.appendChild(videoEl)
 
@@ -352,6 +356,16 @@ export function CoursePlayerPage() {
     try {
       if (resource.id) {
         const res = await api.downloadResource(resource.id)
+        if (res?.blob) {
+          const url = URL.createObjectURL(res.blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = res.filename || `${resource.title}.txt`
+          a.click()
+          URL.revokeObjectURL(url)
+          toast.success('Resource downloaded')
+          return
+        }
         if (res?.data?.download_url) {
           window.open(res.data.download_url, '_blank', 'noopener,noreferrer')
           return
@@ -438,7 +452,7 @@ export function CoursePlayerPage() {
         {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Desktop & Mobile Player Header Bar */}
-          <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-primary bg-white sticky top-0 z-20 shadow-sm">
+          <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-primary bg-bg-card sticky top-0 z-20 shadow-sm">
             <div className="flex items-center gap-3 min-w-0">
               <Button variant="ghost" size="sm" asChild>
                 <Link to={`/courses/${slug}`} className="gap-1.5">
@@ -498,7 +512,7 @@ export function CoursePlayerPage() {
           {/* Lesson Details, Code, Resources & Interactive Quiz */}
           <div className="flex-1 flex flex-col lg:flex-row min-h-0 bg-bg-secondary">
             <div className="flex-1 p-6 lg:p-8 overflow-y-auto">
-              <div className="mb-6 bg-white p-6 rounded-2xl border border-border-primary">
+              <div className="mb-6 bg-bg-card p-6 rounded-2xl border border-border-primary">
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   {currentLesson?.is_preview && <Badge variant="primary" size="sm">Free Preview</Badge>}
                   {isCurrentLessonDone && <Badge variant="success" size="sm">Completed</Badge>}
@@ -656,7 +670,7 @@ export function CoursePlayerPage() {
             </div>
 
             {/* Right Progress Sidebar */}
-            <div className="lg:w-80 border-l border-border-primary bg-white p-6 space-y-4">
+            <div className="lg:w-80 border-l border-border-primary bg-bg-card p-6 space-y-4">
               <Card className="p-4">
                 <h3 className="font-bold text-navy-900 mb-3 text-sm">Course Completion</h3>
                 <div className="flex justify-between text-xs mb-1.5">

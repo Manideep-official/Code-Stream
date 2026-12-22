@@ -63,6 +63,7 @@ export interface UserProfile {
   country?: string
   phone?: string
   preferences?: Record<string, unknown>
+  has_active_subscription?: boolean
   created_at: string
   updated_at: string
 }
@@ -150,6 +151,9 @@ export interface Lesson {
   code_snippets: CodeSnippet[]
   resources: LessonResource[]
   notes: string
+  is_accessible?: boolean
+  quiz_id?: number | null
+  quiz_title?: string | null
   created_at: string
   updated_at: string
 }
@@ -227,6 +231,7 @@ export interface Certificate {
   certificate_id: string
   user: number
   course: number
+  course_slug?: string
   course_title: string
   user_name: string
   issued_at: string
@@ -234,6 +239,7 @@ export interface Certificate {
   is_revoked: boolean
   final_score: number
   verification_url: string
+  download_url?: string
 }
 
 export interface CourseEnrollment {
@@ -247,13 +253,4 @@ export interface CourseEnrollment {
   lessons_completed: number
   total_lessons: number
   completion_percentage: number
-}
-
-export interface ApiResponse<T = unknown> {
-  success: boolean
-  data?: T
-  error?: {
-    message: string
-    details?: Record<string, string[]>
-  }
 }

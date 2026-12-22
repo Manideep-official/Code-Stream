@@ -73,9 +73,16 @@ export function PricingPage() {
 
     setSubscribingId(plan.id)
     try {
-      const response = await api.createCheckoutSession(plan.id)
+      const origin = window.location.origin
+      const response = await api.createCheckoutSession(
+        plan.id,
+        `${origin}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        `${origin}/pricing`
+      )
       if (response.success && response.data?.url) {
-        if (response.data.url.startsWith('/')) {
+        if (response.data.url.startsWith(origin)) {
+          navigate(response.data.url.replace(origin, ''))
+        } else if (response.data.url.startsWith('/')) {
           navigate(response.data.url)
         } else {
           window.location.href = response.data.url

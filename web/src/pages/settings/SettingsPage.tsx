@@ -1,36 +1,26 @@
 'use client'
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
+import { Badge } from '../../components/ui/Badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
 import { MainLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { User, Mail, Lock, Globe, Bell, Palette, Moon, Sun, Monitor, Save } from 'lucide-react'
+import { User, Mail, Phone, Lock, Bell, Palette, Save, ShieldCheck, KeyRound } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { cn } from '../../lib/utils'
 
 export function SettingsPage() {
-  const { user, updateUser, updatePreferences, logout } = useAuthStore()
+  const { user, hasActiveSubscription, updatePreferences, logout } = useAuthStore()
   const [saving, setSaving] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-  const [profileData, setProfileData] = useState({
-    first_name: user?.first_name || '',
-    last_name: user?.last_name || '',
-    email: user?.email || '',
-    bio: user?.bio || '',
-    avatar: user?.avatar || '',
-    country: user?.country || '',
-    phone: user?.phone || '',
-  })
-
   const [preferences, setPreferences] = useState({
-    theme: user?.preferences?.theme || 'system',
     language: user?.preferences?.language || 'en',
     email_notifications: user?.preferences?.notifications?.email ?? true,
     push_notifications: user?.preferences?.notifications?.push ?? true,
@@ -46,36 +36,27 @@ export function SettingsPage() {
     confirm_password: '',
   })
 
-  const handleProfileSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      const response = await api.updateProfile(profileData)
-      if (response.success) {
-        updateUser(response.data)
-        toast.success('Profile updated successfully')
-      } else {
-        toast.error(response.error?.message || 'Failed to update profile')
-      }
-    } catch {
-      toast.error('Failed to update profile')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   const handlePreferencesSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
+    const nestedPreferences = {
+      theme: 'light' as const,
+      language: preferences.language,
+      notifications: {
+        email: preferences.email_notifications,
+        push: preferences.push_notifications,
+        marketing: preferences.marketing_emails,
+      },
+      playback: {
+        speed: preferences.playback_speed,
+        quality: preferences.playback_quality,
+        autoplay: preferences.autoplay,
+      },
+    }
     try {
-      const response = await api.updateProfile({ preferences })
+      const response = await api.updateProfile({ preferences: nestedPreferences })
       if (response.success) {
-        updatePreferences(preferences)
-        // Apply theme change immediately
-        document.documentElement.classList.remove('light', 'dark')
-        document.documentElement.classList.add(preferences.theme === 'system'
-          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-          : preferences.theme)
+        updatePreferences(nestedPreferences)
         toast.success('Preferences saved')
       } else {
         toast.error(response.error?.message || 'Failed to save preferences')
@@ -89,6 +70,10 @@ export function SettingsPage() {
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!passwordData.current_password) {
+      toast.error('Please enter your current password')
+      return
+    }
     if (passwordData.new_password !== passwordData.confirm_password) {
       toast.error('Passwords do not match')
       return
@@ -111,7 +96,7 @@ export function SettingsPage() {
         toast.error(response.error?.message || 'Failed to change password')
       }
     } catch {
-      toast.error('Failed to change password')
+      toast.error('Current password is incorrect or update failed')
     } finally {
       setSaving(false)
     }
@@ -122,80 +107,98 @@ export function SettingsPage() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 max-w-4xl">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-primary">Settings</h1>
-          <p className="text-text-secondary">Manage your account settings and preferences</p>
+          <p className="text-text-secondary">View your registered account details, playback preferences, and security settings</p>
         </div>
 
-        <Tabs defaultValue="profile" className="w-full">
+        <Tabs defaultValue="account" className="w-full">
           <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="profile"><User className="h-4 w-4 mr-2" /> Profile</TabsTrigger>
+            <TabsTrigger value="account"><User className="h-4 w-4 mr-2" /> Account</TabsTrigger>
             <TabsTrigger value="preferences"><Palette className="h-4 w-4 mr-2" /> Preferences</TabsTrigger>
             <TabsTrigger value="notifications"><Bell className="h-4 w-4 mr-2" /> Notifications</TabsTrigger>
             <TabsTrigger value="security"><Lock className="h-4 w-4 mr-2" /> Security</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="profile" className="mt-6">
+          <TabsContent value="account" className="mt-6">
             <Card>
-              <form onSubmit={handleProfileSubmit} className="space-y-6">
-                <div className="flex items-center gap-6">
-                  <div className="relative">
-                    <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary-500 to-accent-500 flex items-center justify-center text-white font-bold text-2xl">
-                      {profileData.first_name?.[0] || profileData.email?.[0] || 'U'}
-                    </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-border-primary">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-500 to-navy-900 flex items-center justify-center text-white font-bold text-xl">
+                    {user?.first_name?.[0] || user?.email?.[0] || 'U'}
                   </div>
-                  <div className="flex-1 space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <Input label="First Name" value={profileData.first_name} onChange={(e) => setProfileData({...profileData, first_name: e.target.value})} placeholder="John" />
-                      <Input label="Last Name" value={profileData.last_name} onChange={(e) => setProfileData({...profileData, last_name: e.target.value})} placeholder="Doe" />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-bold text-navy-900">{user?.full_name || user?.email}</h2>
+                      <Badge variant={hasActiveSubscription ? 'success' : 'outline'}>
+                        {hasActiveSubscription ? 'Subscribed Member' : 'Viewer'}
+                      </Badge>
                     </div>
-                    <Input label="Email" type="email" value={profileData.email} onChange={(e) => setProfileData({...profileData, email: e.target.value})} placeholder="you@example.com" leftIcon={<Mail className="h-5 w-5" />} />
-                    <Input label="Bio" value={profileData.bio} onChange={(e) => setProfileData({...profileData, bio: e.target.value})} placeholder="Tell us about yourself..." />
-                    <div className="grid grid-cols-2 gap-4">
-                      <Input label="Country" value={profileData.country} onChange={(e) => setProfileData({...profileData, country: e.target.value})} placeholder="US" leftIcon={<Globe className="h-5 w-5" />} />
-                      <Input label="Phone" type="tel" value={profileData.phone} onChange={(e) => setProfileData({...profileData, phone: e.target.value})} placeholder="+1 (555) 000-0000" />
-                    </div>
+                    <p className="text-sm text-text-muted">{user?.email}</p>
                   </div>
                 </div>
-                <Button type="submit" className="w-full sm:w-auto" isLoading={saving}>
-                  <Save className="h-4 w-4 mr-2" /> Save Changes
-                </Button>
-              </form>
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted bg-bg-secondary px-3 py-1.5 rounded-full border border-border-primary">
+                  <ShieldCheck className="h-4 w-4 text-primary-600" />
+                  Identity Locked at Registration
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-sm text-text-secondary bg-bg-secondary border border-border-primary rounded-xl px-4 py-3">
+                  Your initial account details (First Name, Last Name, Email, and Mobile Number) are permanent for platform security and cannot be modified.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Input
+                    label="First Name"
+                    value={user?.first_name || ''}
+                    readOnly
+                    disabled
+                    leftIcon={<User className="h-5 w-5" />}
+                  />
+                  <Input
+                    label="Last Name"
+                    value={user?.last_name || ''}
+                    readOnly
+                    disabled
+                    leftIcon={<User className="h-5 w-5" />}
+                  />
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Email Address"
+                    type="email"
+                    value={user?.email || ''}
+                    readOnly
+                    disabled
+                    leftIcon={<Mail className="h-5 w-5" />}
+                  />
+                  <Input
+                    label="Mobile Number"
+                    type="tel"
+                    value={user?.phone || 'Not provided'}
+                    readOnly
+                    disabled
+                    leftIcon={<Phone className="h-5 w-5" />}
+                  />
+                </div>
+              </div>
             </Card>
           </TabsContent>
 
           <TabsContent value="preferences" className="mt-6">
-            <form id="preferences-form" onSubmit={handlePreferencesSubmit} className="space-y-8">
+            <form id="preferences-form" onSubmit={handlePreferencesSubmit} className="space-y-6">
               <Card>
-                <h3 className="font-semibold text-text-primary mb-4">Appearance</h3>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">Theme</label>
-                    <div className="grid grid-cols-3 gap-3">
-                      {['light', 'dark', 'system'].map((theme) => (
-                        <label key={theme} className={cn('p-4 rounded-lg border-2 cursor-pointer transition-colors', preferences.theme === theme ? 'border-primary-500 bg-primary-500/10' : 'border-border-primary hover:border-primary-500/50')}>
-                          <input type="radio" name="theme" value={theme} checked={preferences.theme === theme} onChange={(e) => setPreferences({...preferences, theme: e.target.value as 'dark' | 'light' | 'system'})} className="sr-only" />
-                          <div className="flex flex-col items-center gap-2">
-                            {theme === 'light' && <Sun className="h-6 w-6" />}
-                            {theme === 'dark' && <Moon className="h-6 w-6" />}
-                            {theme === 'system' && <Monitor className="h-6 w-6" />}
-                            <span className="font-medium capitalize">{theme}</span>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">Language</label>
-                    <select value={preferences.language} onChange={(e) => setPreferences({...preferences, language: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
-                      <option value="en">English</option>
-                      <option value="es">Spanish</option>
-                      <option value="fr">French</option>
-                      <option value="de">German</option>
-                      <option value="zh">Chinese</option>
-                      <option value="ja">Japanese</option>
-                      <option value="ko">Korean</option>
-                      <option value="pt">Portuguese</option>
-                    </select>
-                  </div>
+                <h3 className="font-semibold text-text-primary mb-4">Language</h3>
+                <div>
+                  <label className="block text-sm font-medium text-text-secondary mb-2">Interface Language</label>
+                  <select value={preferences.language} onChange={(e) => setPreferences({...preferences, language: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
+                    <option value="en">English</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh">Chinese</option>
+                    <option value="ja">Japanese</option>
+                    <option value="ko">Korean</option>
+                    <option value="pt">Portuguese</option>
+                  </select>
                 </div>
               </Card>
 
@@ -231,11 +234,11 @@ export function SettingsPage() {
                   </label>
                 </div>
               </Card>
-            </form>
 
-            <Button type="submit" form="preferences-form" className="w-full sm:w-auto" isLoading={saving}>
-              <Save className="h-4 w-4 mr-2" /> Save Preferences
-            </Button>
+              <Button type="submit" form="preferences-form" className="w-full sm:w-auto" isLoading={saving}>
+                <Save className="h-4 w-4 mr-2" /> Save Preferences
+              </Button>
+            </form>
           </TabsContent>
 
           <TabsContent value="notifications" className="mt-6">
@@ -261,9 +264,19 @@ export function SettingsPage() {
 
           <TabsContent value="security" className="mt-6">
             <Card>
-              <h3 className="font-semibold text-text-primary mb-4">Change Password</h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="font-semibold text-text-primary">Change Password</h3>
+                  <p className="text-sm text-text-muted">Enter your current password to set a new one, or reset it via your verified email.</p>
+                </div>
+                <Button variant="outline" size="sm" asChild className="shrink-0 gap-1.5">
+                  <Link to="/forgot-password">
+                    <KeyRound className="h-4 w-4" /> Forgot Password?
+                  </Link>
+                </Button>
+              </div>
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <Input label="Current Password" type="password" name="current_password" value={passwordData.current_password} onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})} placeholder="••••••••" autoComplete="current-password" leftIcon={<Lock className="h-5 w-5" />} />
+                <Input label="Previous / Current Password" type="password" name="current_password" value={passwordData.current_password} onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})} placeholder="••••••••" autoComplete="current-password" leftIcon={<Lock className="h-5 w-5" />} />
                 <Input label="New Password" type="password" name="new_password" value={passwordData.new_password} onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})} placeholder="••••••••" autoComplete="new-password" leftIcon={<Lock className="h-5 w-5" />} />
                 <Input label="Confirm New Password" type="password" name="confirm_password" value={passwordData.confirm_password} onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})} placeholder="••••••••" autoComplete="new-password" leftIcon={<Lock className="h-5 w-5" />} />
                 <Button type="submit" className="w-full sm:w-auto" isLoading={saving}>
@@ -274,7 +287,7 @@ export function SettingsPage() {
 
             <Card className="mt-6">
               <h3 className="font-semibold text-text-primary mb-2">Active Sessions</h3>
-              <p className="text-text-secondary text-sm mb-4">Manage your active login sessions across devices</p>
+              <p className="text-text-secondary text-sm mb-4">Maximum 2 simultaneous streaming devices are permitted per account.</p>
               <Button variant="outline" onClick={() => setShowSessions(!showSessions)}>
                 {showSessions ? 'Hide Sessions' : 'View Sessions'}
               </Button>

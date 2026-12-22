@@ -25,11 +25,10 @@ class LessonResourceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
     
     def get_download_url(self, obj):
-        # In production, generate signed URL
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
-            # Check subscription or preview
-            if obj.is_preview or request.user.has_active_subscription() or request.user.is_staff:
+            user = request.user
+            if obj.is_preview or user.has_active_subscription():
                 return f"/api/v1/courses/resources/{obj.id}/download/"
         return None
 
@@ -94,18 +93,12 @@ class LessonSerializer(serializers.ModelSerializer):
         return f"{minutes}:{seconds:02d}"
     
     def get_is_accessible(self, obj):
-        request = self.context.get('request')
-        if not request or not request.user.is_authenticated:
-            return obj.is_preview
-        
-        user = request.user
-        if user.is_staff or user.role == 'admin':
-            return True
-        
         if obj.is_preview:
             return True
-        
-        return user.has_active_subscription()
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return request.user.has_active_subscription()
     
     def get_progress(self, obj):
         request = self.context.get('request')
@@ -198,10 +191,11 @@ class CourseDetailSerializer(CourseListSerializer):
     modules = ModuleSerializer(many=True, read_only=True)
     prerequisites = serializers.JSONField(read_only=True)
     learning_outcomes = serializers.JSONField(read_only=True)
+    instructor = serializers.IntegerField(source='instructor_id', read_only=True)
     
     class Meta(CourseListSerializer.Meta):
         fields = CourseListSerializer.Meta.fields + [
-            'description', 'preview_video_url', 'estimated_duration_hours',
+            'instructor', 'description', 'preview_video_url', 'estimated_duration_hours',
             'prerequisites', 'learning_outcomes', 'modules',
             'meta_title', 'meta_description',
             'created_at', 'updated_at',
@@ -212,19 +206,46 @@ class QuizSerializer(serializers.ModelSerializer):
     """Serializer for quizzes (without correct answers)."""
     
     lesson_title = serializers.CharField(source='lesson.title', read_only=True)
+    course_slug = serializers.CharField(source='lesson.module.course.slug', read_only=True)
+    course_title = serializers.CharField(source='lesson.module.course.title', read_only=True)
     question_count = serializers.SerializerMethodField()
+    user_attempts_count = serializers.SerializerMethodField()
+    user_best_score = serializers.SerializerMethodField()
+    user_passed = serializers.SerializerMethodField()
     
     class Meta:
         model = Quiz
         fields = [
-            'id', 'lesson', 'lesson_title', 'title', 'description',
+            'id', 'lesson', 'lesson_title', 'course_slug', 'course_title',
+            'title', 'description',
             'question_count', 'passing_score', 'time_limit_minutes',
             'max_attempts', 'randomize_questions',
+            'user_attempts_count', 'user_best_score', 'user_passed',
         ]
         read_only_fields = fields
     
     def get_question_count(self, obj):
         return len(obj.questions) if obj.questions else 0
+
+    def _user_attempts(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return None
+        return obj.attempts.filter(user=request.user, completed_at__isnull=False)
+
+    def get_user_attempts_count(self, obj):
+        qs = self._user_attempts(obj)
+        return qs.count() if qs is not None else 0
+
+    def get_user_best_score(self, obj):
+        qs = self._user_attempts(obj)
+        if qs is None or not qs.exists():
+            return None
+        return qs.order_by('-score').first().score
+
+    def get_user_passed(self, obj):
+        qs = self._user_attempts(obj)
+        return qs.filter(passed=True).exists() if qs is not None else False
 
 
 class QuizDetailSerializer(QuizSerializer):
@@ -295,20 +316,25 @@ class CertificateSerializer(serializers.ModelSerializer):
     """Serializer for certificates."""
     
     course_title = serializers.CharField(source='course.title', read_only=True)
+    course_slug = serializers.CharField(source='course.slug', read_only=True)
     user_name = serializers.CharField(source='user.get_full_name', read_only=True)
     verification_url = serializers.SerializerMethodField()
+    download_url = serializers.SerializerMethodField()
     
     class Meta:
         model = Certificate
         fields = [
-            'id', 'certificate_id', 'course', 'course_title',
+            'id', 'certificate_id', 'course', 'course_slug', 'course_title',
             'user_name', 'issued_at', 'expires_at', 'is_revoked',
-            'final_score', 'verification_url',
+            'final_score', 'verification_url', 'download_url',
         ]
         read_only_fields = fields
     
     def get_verification_url(self, obj):
         return obj.get_verification_url()
+
+    def get_download_url(self, obj):
+        return f"/api/v1/courses/certificates/{obj.id}/download/"
 
 
 class CourseEnrollmentSerializer(serializers.ModelSerializer):
@@ -324,68 +350,3 @@ class CourseEnrollmentSerializer(serializers.ModelSerializer):
             'completion_percentage',
         ]
         read_only_fields = fields
-
-
-class CourseCreateSerializer(serializers.ModelSerializer):
-    """Serializer for creating/updating courses (admin/instructor)."""
-    
-    class Meta:
-        model = Course
-        fields = [
-            'title', 'slug', 'language', 'description', 'short_description',
-            'thumbnail_url', 'preview_video_url', 'level',
-            'estimated_duration_hours', 'tags', 'prerequisites',
-            'learning_outcomes', 'is_published',
-            'meta_title', 'meta_description',
-        ]
-    
-    def validate_slug(self, value):
-        qs = Course.objects.filter(slug=value)
-        if self.instance:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise serializers.ValidationError(_('A course with this slug already exists'))
-        return value
-
-
-class ModuleCreateSerializer(serializers.ModelSerializer):
-    """Serializer for creating/updating modules."""
-    
-    class Meta:
-        model = Module
-        fields = ['id', 'course', 'title', 'slug', 'description', 'order', 'is_preview']
-    
-    def validate(self, attrs):
-        course = attrs.get('course') or self.context.get('course') or (self.instance.course if self.instance else None)
-        slug = attrs.get('slug')
-        if course and slug:
-            qs = Module.objects.filter(course=course, slug=slug)
-            if self.instance:
-                qs = qs.exclude(pk=self.instance.pk)
-            if qs.exists():
-                raise serializers.ValidationError({'slug': _('A module with this slug already exists in this course')})
-        return attrs
-
-
-class LessonCreateSerializer(serializers.ModelSerializer):
-    """Serializer for creating/updating lessons."""
-    
-    class Meta:
-        model = Lesson
-        fields = [
-            'id', 'module', 'title', 'slug', 'description', 'order',
-            'duration_seconds', 'is_preview', 'is_published',
-            'video_s3_key', 'hls_playlist_path', 'poster_image_url',
-            'code_snippets', 'resources', 'notes',
-        ]
-    
-    def validate(self, attrs):
-        module = attrs.get('module') or self.context.get('module') or (self.instance.module if self.instance else None)
-        slug = attrs.get('slug')
-        if module and slug:
-            qs = Lesson.objects.filter(module=module, slug=slug)
-            if self.instance:
-                qs = qs.exclude(pk=self.instance.pk)
-            if qs.exists():
-                raise serializers.ValidationError({'slug': _('A lesson with this slug already exists in this module')})
-        return attrs

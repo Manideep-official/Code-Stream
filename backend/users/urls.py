@@ -31,6 +31,9 @@ urlpatterns = [
     path('verify_email/', AuthViewSet.as_view({'post': 'verify_email'}), name='verify_email_alias'),
     path('resend_verification/', AuthViewSet.as_view({'post': 'resend_verification'}), name='resend_verification_alias'),
     path('delete_account/', AuthViewSet.as_view({'post': 'delete_account'}), name='delete_account_alias'),
+    path('dev-outbox/', AuthViewSet.as_view({'get': 'dev_outbox', 'delete': 'clear_dev_outbox'}), name='dev_outbox'),
+    path('social/complete/', AuthViewSet.as_view({'post': 'social_complete'}), name='social_complete'),
+    path('social/<str:provider>/', AuthViewSet.as_view({'get': 'social_redirect'}), name='social_redirect'),
     
     # ViewSet routes
     path('', include(router.urls)),

@@ -212,12 +212,13 @@ function InProgressCourseCard({ enrollment }: { enrollment: any }) {
 
 function CertificateCard({ certificate }: { certificate: any }) {
   return (
-    <Link to={`/courses/${certificate.course}`} className="block">
-      <Card className="h-full text-center p-6">
-        <div className="w-20 h-20 mx-auto mb-4 rounded-lg bg-gradient-to-br from-warning-500 to-orange-500 flex items-center justify-center">
-          <Trophy className="h-10 w-10 text-white" />
+    <Link to={`/verify/${certificate.certificate_id}`} className="block">
+      <Card className="h-full text-center p-6 hover:border-primary-400">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-warning-100 dark:bg-warning-500/20 flex items-center justify-center">
+          <Trophy className="h-8 w-8 text-warning-600 dark:text-warning-400" />
         </div>
-        <h3 className="font-semibold text-text-primary mb-1">{certificate.course_title}</h3>
+        <h3 className="font-display font-bold text-text-primary mb-1">{certificate.course_title}</h3>
+        <p className="text-xs font-mono text-primary-600 dark:text-teal-300 mb-2">{certificate.certificate_id}</p>
         <p className="text-sm text-text-muted mb-2">{formatDate(certificate.issued_at)}</p>
         <Badge variant="outline" className="mx-auto">{certificate.final_score}% Score</Badge>
       </Card>

@@ -9,6 +9,9 @@ from django.utils import timezone
 from datetime import timedelta
 
 
+from core.email_outbox import record_email
+
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def send_trial_ending_notification(self, user_id):
     """
@@ -19,9 +22,8 @@ def send_trial_ending_notification(self, user_id):
     try:
         user = User.objects.get(id=user_id)
         
-        send_mail(
-            subject='CodeStream - Your Trial Ends Soon',
-            message=f'''
+        subject = 'CodeStream - Your Trial Ends Soon'
+        message = f'''
 Hi {user.get_full_name() or user.email},
 
 Your free trial ends in 3 days. To continue accessing all courses,
@@ -31,10 +33,14 @@ If you have any questions, reply to this email.
 
 Best,
 The CodeStream Team
-            ''',
+            '''
+        record_email(subject=subject, message=message, recipient=user.email, category='subscription')
+        send_mail(
+            subject=subject,
+            message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
-            fail_silently=False,
+            fail_silently=True,
         )
     except User.DoesNotExist:
         pass
@@ -52,9 +58,8 @@ def send_payment_failed_notification(self, user_id):
     try:
         user = User.objects.get(id=user_id)
         
-        send_mail(
-            subject='CodeStream - Payment Failed',
-            message=f'''
+        subject = 'CodeStream - Payment Failed'
+        message = f'''
 Hi {user.get_full_name() or user.email},
 
 We were unable to process your subscription payment. Please update your
@@ -67,10 +72,14 @@ If you have any questions, reply to this email.
 
 Best,
 The CodeStream Team
-            ''',
+            '''
+        record_email(subject=subject, message=message, recipient=user.email, category='subscription')
+        send_mail(
+            subject=subject,
+            message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
-            fail_silently=False,
+            fail_silently=True,
         )
     except User.DoesNotExist:
         pass
@@ -88,9 +97,8 @@ def send_subscription_canceled_notification(self, user_id):
     try:
         user = User.objects.get(id=user_id)
         
-        send_mail(
-            subject='CodeStream - Subscription Canceled',
-            message=f'''
+        subject = 'CodeStream - Subscription Canceled'
+        message = f'''
 Hi {user.get_full_name() or user.email},
 
 Your subscription has been canceled. You'll continue to have access
@@ -100,10 +108,14 @@ To resubscribe, visit {settings.FRONTEND_URL}/pricing
 
 Best,
 The CodeStream Team
-            ''',
+            '''
+        record_email(subject=subject, message=message, recipient=user.email, category='subscription')
+        send_mail(
+            subject=subject,
+            message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[user.email],
-            fail_silently=False,
+            fail_silently=True,
         )
     except User.DoesNotExist:
         pass
@@ -122,10 +134,23 @@ def verify_active_subscriptions():
     from subscriptions.models import Subscription
     
     stripe.api_key = settings.STRIPE_SECRET_KEY
-    
-    # Get all subscriptions that should be active
+    stripe_configured = bool(
+        settings.STRIPE_SECRET_KEY
+        and 'your_' not in settings.STRIPE_SECRET_KEY
+        and settings.STRIPE_SECRET_KEY != 'sk_test_placeholder'
+    )
+    if not stripe_configured:
+        return "Skipped Stripe sync (local mode active)"
+
+    # Get all remote Stripe subscriptions that should be active
     subscriptions = Subscription.objects.filter(
         status__in=['active', 'trialing', 'past_due']
+    ).exclude(
+        stripe_subscription_id__startswith='sub_local_'
+    ).exclude(
+        stripe_subscription_id__startswith='sub_admin_'
+    ).exclude(
+        stripe_subscription_id__startswith='sub_test_'
     ).select_related('user', 'plan')
     
     synced = 0
@@ -161,11 +186,18 @@ def rollup_daily_metrics():
     now = timezone.now()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     
+    active_subs = Subscription.objects.filter(
+        status__in=['active', 'trialing'],
+        current_period_end__gt=now,
+    ).select_related('plan')
+    mrr = sum(
+        (float(s.plan.price) / 12.0 if s.plan.interval == 'year' else float(s.plan.price))
+        for s in active_subs
+    )
+
     metrics = {
         'date': today_start.date().isoformat(),
-        'total_subscribers': Subscription.objects.filter(
-            status__in=['active', 'trialing']
-        ).count(),
+        'total_subscribers': active_subs.count(),
         'new_subscriptions_today': Subscription.objects.filter(
             created_at__gte=today_start
         ).count(),
@@ -173,11 +205,8 @@ def rollup_daily_metrics():
             status='canceled',
             canceled_at__gte=today_start
         ).count(),
-        'mrr_usd': float(Subscription.objects.filter(
-            status__in=['active', 'trialing']
-        ).aggregate(
-            total=Sum('plan__price')
-        )['total'] or 0),
+        'mrr_usd': round(mrr, 2),
+        'arr_usd': round(mrr * 12.0, 2),
     }
     
     # Store metrics (in production, save to a metrics model)

@@ -179,7 +179,7 @@ class TestOTTPaywallAndWorkflows:
         assert lessons[1]['notes'] == ''
         assert lessons[1]['hls_playlist_path'] == ''
 
-    def test_local_checkout_grants_all_access_and_cancels(self, api_client, free_student, sample_courses):
+    def test_local_checkout_grants_all_access_and_cancels(self, api_client, free_student, sample_courses, settings):
         plan = SubscriptionPlan.objects.create(
             name='Test Plan',
             stripe_price_id='price_local_01',
@@ -189,7 +189,13 @@ class TestOTTPaywallAndWorkflows:
         )
         api_client.force_authenticate(user=free_student)
 
-        # Checkout activates local subscription
+        # Production mode (DEBUG=False) blocks local free checkout bypass without Stripe
+        settings.DEBUG = False
+        res_prod_blocked = api_client.post('/api/v1/subscriptions/create_checkout/', {'plan_id': plan.id})
+        assert res_prod_blocked.status_code == 503
+
+        # Local dev checkout activates subscription cleanly when DEBUG=True
+        settings.DEBUG = True
         res_checkout = api_client.post('/api/v1/subscriptions/create_checkout/', {'plan_id': plan.id})
         assert res_checkout.status_code == 200
         assert res_checkout.data['success'] is True
@@ -254,3 +260,199 @@ class TestOTTPaywallAndWorkflows:
         assert res.status_code == 200
         free_student.refresh_from_db()
         assert free_student.check_password('NewStrongPassword123!')
+
+    def test_sqlite_tag_filter_and_lesson_resource_access(self, api_client, subscriber_student, sample_courses):
+        course = sample_courses['course1']
+        course.tags = ['python', 'backend']
+        course.save()
+
+        from courses.models import LessonResource
+        res_obj = LessonResource.objects.create(
+            lesson=sample_courses['paid_lesson'],
+            title='Lab Starter',
+            file_s3_key='local://missing-fallback.txt',
+            file_type='txt',
+            is_preview=False,
+        )
+
+        api_client.force_authenticate(user=subscriber_student)
+        # Tag filter works cleanly on SQLite
+        res_list = api_client.get('/api/v1/courses/courses/', {'tag': 'python'})
+        assert res_list.status_code == 200
+        results = res_list.data.get('results', res_list.data)
+        assert any(c['slug'] == course.slug for c in results)
+
+        # Student can access LessonViewSet.stream and progress
+        res_stream = api_client.get(f"/api/v1/courses/lessons/{sample_courses['paid_lesson'].id}/stream/")
+        assert res_stream.status_code == 200
+        assert 'local-stream' in res_stream.data['data']['stream_url']
+
+        res_prog = api_client.post(f"/api/v1/courses/lessons/{sample_courses['paid_lesson'].id}/progress/", {
+            'position_seconds': 120,
+            'watch_time_delta': 10,
+        })
+        assert res_prog.status_code == 200
+        assert res_prog.data['data']['last_position_seconds'] == 120
+
+        # Subscriber can download lesson resource
+        res_dl = api_client.get(f"/api/v1/courses/resources/{res_obj.id}/download/")
+        assert res_dl.status_code == 200
+        assert res_dl.data['success'] is True
+
+    def test_certificate_pdf_download_and_events_scoped(self, api_client, subscriber_student, free_student, sample_courses):
+        course = sample_courses['course1']
+        cert = Certificate.objects.create(
+            user=subscriber_student,
+            course=course,
+            certificate_id='CS-PYT-TESTPDF1',
+            final_score=95,
+        )
+        res_pdf = api_client.get(f'/api/v1/courses/certificates/{cert.id}/download/')
+        assert res_pdf.status_code == 200
+        assert res_pdf['Content-Type'] == 'application/pdf'
+        assert res_pdf.content.startswith(b'%PDF-1.4')
+
+        # Events endpoint is scoped strictly to current subscriber
+        api_client.force_authenticate(user=subscriber_student)
+        res_events = api_client.get('/api/v1/subscriptions/events/')
+        assert res_events.status_code == 200
+
+        # Public API blocks course authoring and video uploads for platform users
+        res_create_course = api_client.post('/api/v1/courses/courses/', {'title': 'Hacked Course', 'slug': 'hacked'})
+        assert res_create_course.status_code in (403, 405)
+
+        res_upload = api_client.post(f"/api/v1/courses/lessons/{sample_courses['paid_lesson'].id}/upload_video/")
+        assert res_upload.status_code == 404
+
+        # Admin analytics route is disabled for platform users
+        res_analytics = api_client.get('/api/v1/subscriptions/admin_analytics/')
+        assert res_analytics.status_code == 404
+
+    def test_registration_mobile_number_immutable_profile_and_bunny_signing(self, api_client, sample_courses):
+        # Registration requires valid mobile number and locks identity afterwards
+        res_bad_reg = api_client.post('/api/v1/auth/register/', {
+            'email': 'newviewer@test.com',
+            'password': 'StrongPassword123!',
+            'password_confirm': 'StrongPassword123!',
+            'first_name': 'Ravi',
+            'last_name': 'Kumar',
+        })
+        assert res_bad_reg.status_code == 400
+
+        res_good_reg = api_client.post('/api/v1/auth/register/', {
+            'email': 'newviewer@test.com',
+            'password': 'StrongPassword123!',
+            'password_confirm': 'StrongPassword123!',
+            'first_name': 'Ravi',
+            'last_name': 'Kumar',
+            'phone': '+91 9876543210',
+        })
+        assert res_good_reg.status_code == 201
+        assert res_good_reg.data['data']['user']['phone'] == '+91 9876543210'
+        assert res_good_reg.data['data']['user']['role'] == 'student'
+
+        created_user = User.objects.get(email='newviewer@test.com')
+        api_client.force_authenticate(user=created_user)
+
+        # Updating identity details is rejected
+        res_edit_identity = api_client.patch('/api/v1/auth/users/update_me/', {
+            'first_name': 'Tampered',
+            'phone': '+10000000000',
+        }, format='json')
+        assert res_edit_identity.status_code == 400
+
+        # Updating preferences succeeds and locks theme to light
+        res_edit_pref = api_client.patch('/api/v1/auth/users/update_me/', {
+            'preferences': {'theme': 'dark', 'language': 'en', 'playback': {'speed': 1.5}},
+        }, format='json')
+        assert res_edit_pref.status_code == 200
+        assert res_edit_pref.data['data']['preferences']['theme'] == 'light'
+
+        # Password change requires previous password
+        res_wrong_pw = api_client.post('/api/v1/auth/change_password/', {
+            'old_password': 'WrongPassword123!',
+            'new_password': 'UpdatedPassword123!',
+            'new_password_confirm': 'UpdatedPassword123!',
+        })
+        assert res_wrong_pw.status_code == 400
+
+        res_right_pw = api_client.post('/api/v1/auth/change_password/', {
+            'old_password': 'StrongPassword123!',
+            'new_password': 'UpdatedPassword123!',
+            'new_password_confirm': 'UpdatedPassword123!',
+        })
+        assert res_right_pw.status_code == 200
+
+        # Bunny CDN token authentication generates signed directory HLS URL & file URL
+        from media_streaming.services import BunnyStreamSigner
+        signer = BunnyStreamSigner(cdn_hostname='codestream.b-cdn.net', token_key='test-bunny-secret-key')
+        hls_url = signer.generate_signed_hls_url('courses/py/l1/master.m3u8', expire_minutes=60)
+        assert hls_url.startswith('https://codestream.b-cdn.net/bcdn_token=')
+        assert '&token_path=%2Fcourses%2Fpy%2Fl1%2F' in hls_url
+        assert hls_url.endswith('/courses/py/l1/master.m3u8')
+
+        file_url = signer.generate_signed_url('resources/py-cheatsheet.pdf', expire_minutes=30)
+        assert file_url.startswith('https://codestream.b-cdn.net/resources/py-cheatsheet.pdf?token=')
+        assert '&expires=' in file_url
+
+        # Concurrent stream limit blocks 3rd active device
+        for dev_id in ('device-a', 'device-b'):
+            res_ok = api_client.post(
+                '/api/v1/media/stream/get_stream_url/',
+                {'lesson_id': sample_courses['preview_lesson'].id},
+                HTTP_X_DEVICE_ID=dev_id,
+            )
+            assert res_ok.status_code == 200
+
+        res_blocked = api_client.post(
+            '/api/v1/media/stream/get_stream_url/',
+            {'lesson_id': sample_courses['preview_lesson'].id},
+            HTTP_X_DEVICE_ID='device-c',
+        )
+        assert res_blocked.status_code == 429
+
+        # CORS preflight allows X-Device-Id custom header
+        res_preflight = api_client.options(
+            '/api/v1/auth/token/',
+            HTTP_ORIGIN='http://localhost:3000',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type,x-device-id',
+        )
+        assert res_preflight.status_code == 200
+        allow_headers = res_preflight.get('Access-Control-Allow-Headers', '').lower()
+        assert 'x-device-id' in allow_headers
+
+    def test_local_oauth_and_dev_outbox_and_signed_stream(self, api_client, free_student, sample_courses, settings):
+        # Production mode (DEBUG=False) disables simulated OAuth & dev outbox
+        settings.DEBUG = False
+        assert api_client.get('/api/v1/auth/social/github/?next=/courses').status_code == 501
+        assert api_client.get('/api/v1/auth/dev-outbox/').status_code == 403
+
+        # Local dev mode (DEBUG=True) allows local OAuth & outbox inspection
+        settings.DEBUG = True
+        res_redir = api_client.get('/api/v1/auth/social/github/?next=/courses')
+        assert res_redir.status_code == 302
+        location = res_redir['Location']
+        assert 'code=local_github_' in location
+        code = location.split('code=')[1].split('&')[0]
+
+        res_complete = api_client.post('/api/v1/auth/social/complete/', {'provider': 'github', 'code': code})
+        assert res_complete.status_code == 200
+        assert res_complete.data['success'] is True
+        assert res_complete.data['data']['access']
+
+        # Dev outbox captures verification emails
+        from users.tasks import send_email_verification
+        send_email_verification(free_student.email)
+        res_outbox = api_client.get('/api/v1/auth/dev-outbox/', {'email': free_student.email})
+        assert res_outbox.status_code == 200
+        assert len(res_outbox.data['data']) >= 1
+
+        # Signed stream blocks tampered tokens
+        res_bad = api_client.get(f"/api/v1/media/local-stream/{sample_courses['paid_lesson'].id}/?token=bad&exp=9999999999&uid={free_student.id}")
+        assert res_bad.status_code == 403
+
+        # check_and_generate_certificates task runs with no NameError
+        from courses.tasks import check_and_generate_certificates
+        msg = check_and_generate_certificates()
+        assert 'Generated' in msg

@@ -53,7 +53,7 @@ class Course(models.Model):
         blank=True,
         related_name='authored_courses',
         verbose_name=_('instructor'),
-        limit_choices_to={'role': 'instructor'},
+        limit_choices_to={'role__in': ['instructor', 'admin']},
     )
     
     # Metadata
@@ -220,10 +220,13 @@ class Lesson(models.Model):
         return self.module.course
     
     def get_stream_url(self):
-        """Get CloudFront HLS playlist URL."""
-        if self.hls_playlist_path:
-            return f"https://{self.course.courses.first().cloudfront_domain if hasattr(self.course, 'cloudfront_domain') else ''}/{self.hls_playlist_path}"
-        return None
+        """Get stream path or configured Bunny CDN URL."""
+        if not self.hls_playlist_path:
+            return None
+        domain = getattr(settings, 'BUNNY_CDN_HOSTNAME', '')
+        if domain and 'your_' not in domain and 'example.com' not in domain:
+            return f"https://{domain.rstrip('/')}/{self.hls_playlist_path.lstrip('/')}"
+        return f"/api/v1/media/local-stream/{self.id}/"
 
 
 class LessonResource(models.Model):
@@ -386,23 +389,36 @@ class UserProgress(models.Model):
         self.save(update_fields=['completed', 'completed_at', 'completion_percentage', 'updated_at'])
     
     def update_position(self, position_seconds, watch_time_delta=0):
-        """Update playback position."""
-        self.last_position_seconds = position_seconds
-        if watch_time_delta:
-            self.watch_time_seconds += watch_time_delta
-        
+        """Update playback position safely without negative values or duplicate saves."""
+        try:
+            pos = max(0, int(float(position_seconds or 0)))
+        except (TypeError, ValueError):
+            pos = self.last_position_seconds
+        try:
+            delta = max(0, min(int(float(watch_time_delta or 0)), 300))
+        except (TypeError, ValueError):
+            delta = 0
+
+        self.last_position_seconds = pos
+        if delta:
+            self.watch_time_seconds += delta
+
+        update_fields = [
+            'last_position_seconds', 'watch_time_seconds',
+            'completion_percentage', 'updated_at',
+        ]
         # Auto-complete at 90%
         lesson_duration = self.lesson.duration_seconds if self.lesson else 0
         if lesson_duration > 0:
-            pct = (position_seconds / lesson_duration) * 100
-            self.completion_percentage = min(int(pct), 100)
+            pct = (pos / lesson_duration) * 100
+            self.completion_percentage = max(self.completion_percentage, min(int(pct), 100))
             if pct >= 90 and not self.completed:
-                self.mark_completed()
-        
-        self.save(update_fields=[
-            'last_position_seconds', 'watch_time_seconds',
-            'completion_percentage', 'updated_at',
-        ])
+                self.completed = True
+                self.completed_at = timezone.now()
+                self.completion_percentage = 100
+                update_fields.extend(['completed', 'completed_at'])
+
+        self.save(update_fields=update_fields)
 
 
 class Certificate(models.Model):
@@ -510,19 +526,34 @@ class CourseEnrollment(models.Model):
         self.lessons_completed = progress.filter(completed=True).count()
         if self.total_lessons > 0:
             self.completion_percentage = min(int((self.lessons_completed / self.total_lessons) * 100), 100)
+        else:
+            self.completion_percentage = 0
 
-        if self.completion_percentage == 100:
+        if self.total_lessons > 0 and self.completion_percentage == 100:
+            # Verify all quizzes in this course (if any) have at least one passing attempt
+            course_quizzes = Quiz.objects.filter(lesson__module__course=self.course)
+            quizzes_passed = True
+            scores = []
+            for quiz in course_quizzes:
+                best = quiz.attempts.filter(user=self.user, passed=True).order_by('-score').first()
+                if not best:
+                    quizzes_passed = False
+                    break
+                scores.append(best.score)
+
             if not self.completed_at:
                 self.completed_at = timezone.now()
-            if not Certificate.objects.filter(user=self.user, course=self.course, is_revoked=False).exists():
+
+            if quizzes_passed and not Certificate.objects.filter(user=self.user, course=self.course, is_revoked=False).exists():
                 lang_code = (self.course.language or 'DEV')[:3].upper()
                 cert_id = f"CS-{lang_code}-{uuid.uuid4().hex[:8].upper()}"
+                final_score = round(sum(scores) / len(scores)) if scores else 100
                 Certificate.objects.create(
                     user=self.user,
                     course=self.course,
                     certificate_id=cert_id,
                     verification_url=f"{settings.FRONTEND_URL}/verify/{cert_id}",
-                    final_score=100,
+                    final_score=final_score,
                 )
 
         self.save(update_fields=[

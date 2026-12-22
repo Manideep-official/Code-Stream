@@ -28,15 +28,15 @@ env = environ.Env(
     STRIPE_SECRET_KEY=(str, ''),
     STRIPE_PUBLISHABLE_KEY=(str, ''),
     STRIPE_WEBHOOK_SECRET=(str, ''),
-    AWS_ACCESS_KEY_ID=(str, ''),
-    AWS_SECRET_ACCESS_KEY=(str, ''),
-    AWS_STORAGE_BUCKET_NAME=(str, ''),
-    AWS_S3_REGION_NAME=(str, 'us-east-1'),
-    AWS_S3_CUSTOM_DOMAIN=(str, ''),
-    CLOUDFRONT_DOMAIN=(str, ''),
-    CLOUDFRONT_KEY_ID=(str, ''),
-    CLOUDFRONT_PRIVATE_KEY=(str, ''),
-    FRONTEND_URL=(str, 'http://localhost:3000'),
+    BUNNY_CDN_HOSTNAME=(str, ''),
+    BUNNY_CDN_TOKEN_KEY=(str, ''),
+    BUNNY_STORAGE_ZONE=(str, ''),
+    BUNNY_STORAGE_API_KEY=(str, ''),
+    BUNNY_STORAGE_HOSTNAME=(str, 'storage.bunnycdn.com'),
+    BUNNY_STREAM_LIBRARY_ID=(str, ''),
+    BUNNY_STREAM_API_KEY=(str, ''),
+    BUNNY_SIGNED_URL_EXPIRATION_MINUTES=(int, 120),
+    FRONTEND_URL=(str, 'http://localhost:5173'),
     EMAIL_HOST=(str, 'smtp.sendgrid.net'),
     EMAIL_PORT=(int, 587),
     EMAIL_HOST_USER=(str, 'apikey'),
@@ -177,6 +177,17 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 20,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'core.exceptions.custom_exception_handler',
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/minute',
+        'user': '240/minute',
+        'auth': '15/minute',
+        'stream': '30/minute',
+    },
 }
 
 # Simple JWT
@@ -229,6 +240,7 @@ CORS_ALLOW_HEADERS = [
     'origin',
     'user-agent',
     'x-csrftoken',
+    'x-device-id',
     'x-requested-with',
 ]
 
@@ -271,34 +283,20 @@ STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY')
 STRIPE_PUBLISHABLE_KEY = env('STRIPE_PUBLISHABLE_KEY')
 STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET')
 
-# AWS S3
-AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID')
-AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY')
-AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME')
-AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME')
-AWS_S3_CUSTOM_DOMAIN = env('AWS_S3_CUSTOM_DOMAIN')
-AWS_S3_OBJECT_PARAMETERS = {
-    'CacheControl': 'max-age=86400',
-}
-AWS_DEFAULT_ACL = None
-AWS_S3_VERIFY = True
-AWS_S3_SIGNATURE_VERSION = 's3v4'
-
-# CloudFront
-CLOUDFRONT_DOMAIN = env('CLOUDFRONT_DOMAIN')
-CLOUDFRONT_KEY_ID = env('CLOUDFRONT_KEY_ID')
-CLOUDFRONT_PRIVATE_KEY = env('CLOUDFRONT_PRIVATE_KEY')
+# Bunny.net Storage & CDN
+BUNNY_CDN_HOSTNAME = env('BUNNY_CDN_HOSTNAME')
+BUNNY_CDN_TOKEN_KEY = env('BUNNY_CDN_TOKEN_KEY')
+BUNNY_STORAGE_ZONE = env('BUNNY_STORAGE_ZONE')
+BUNNY_STORAGE_API_KEY = env('BUNNY_STORAGE_API_KEY')
+BUNNY_STORAGE_HOSTNAME = env('BUNNY_STORAGE_HOSTNAME')
+BUNNY_STREAM_LIBRARY_ID = env('BUNNY_STREAM_LIBRARY_ID')
+BUNNY_STREAM_API_KEY = env('BUNNY_STREAM_API_KEY')
 
 # Frontend URL
 FRONTEND_URL = env('FRONTEND_URL')
 
 # Signed URL Expiration (minutes)
-CLOUDFRONT_SIGNED_URL_EXPIRATION_MINUTES = 120
-
-# Django Storages
-if AWS_STORAGE_BUCKET_NAME:
-    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
-    STATICFILES_STORAGE = 'storages.backends.s3boto3.S3StaticStorage'
+BUNNY_SIGNED_URL_EXPIRATION_MINUTES = env('BUNNY_SIGNED_URL_EXPIRATION_MINUTES')
 
 # Email
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

@@ -35,11 +35,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       'inline-flex items-center justify-center gap-2 font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary disabled:opacity-50 disabled:pointer-events-none cursor-pointer'
 
     const variantStyles = {
-      primary: 'bg-primary-600 text-white border-2 border-primary-600 hover:bg-primary-700 hover:border-primary-700 active:bg-primary-800 shadow-sm',
-      secondary: 'bg-bg-tertiary text-text-primary hover:bg-bg-hover border border-border-primary',
-      outline: 'border-2 border-navy-900 text-navy-900 bg-transparent hover:bg-navy-900 hover:text-white',
-      ghost: 'text-text-secondary hover:text-primary-600 hover:bg-bg-hover',
-      destructive: 'bg-error-600 text-white border-2 border-error-600 hover:bg-error-700 active:bg-error-800 shadow-sm',
+      primary:
+        'bg-primary-600 text-white border-2 border-primary-600 hover:bg-primary-700 hover:border-primary-700 active:scale-[0.98] shadow-sm',
+      secondary:
+        'bg-bg-tertiary text-text-primary hover:bg-bg-hover border border-border-primary active:scale-[0.98]',
+      outline:
+        'border-2 border-navy-900 dark:border-teal-300 text-navy-900 dark:text-teal-300 bg-transparent hover:bg-navy-900 dark:hover:bg-teal-300 hover:text-white dark:hover:text-navy-950 active:scale-[0.98]',
+      ghost:
+        'text-text-secondary hover:text-primary-500 hover:bg-bg-hover active:scale-[0.98]',
+      destructive:
+        'bg-error-600 text-white border-2 border-error-600 hover:bg-error-700 active:scale-[0.98] shadow-sm',
     }
 
     const sizeStyles = {

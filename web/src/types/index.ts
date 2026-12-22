@@ -27,10 +27,11 @@ export interface User {
   last_name: string
   full_name: string
   role: UserRole
+  account_tier?: 'subscriber' | 'viewer'
   is_email_verified: boolean
-  bio: string
-  avatar: string
-  country: string
+  bio?: string
+  avatar?: string
+  country?: string
   phone: string
   preferences: UserPreferences
   has_active_subscription: boolean
@@ -38,10 +39,10 @@ export interface User {
   updated_at: string
 }
 
-export type UserRole = 'student' | 'instructor' | 'admin'
+export type UserRole = 'student' | 'viewer' | 'subscriber'
 
 export interface UserPreferences {
-  theme?: 'light' | 'dark' | 'system'
+  theme?: 'light'
   language?: string
   notifications?: {
     email?: boolean

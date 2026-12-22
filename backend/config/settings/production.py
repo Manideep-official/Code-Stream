@@ -35,10 +35,8 @@ CACHES['default']['OPTIONS']['IGNORE_EXCEPTIONS'] = True
 # Email - production backend
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
-# Static files - use S3 in production
-if AWS_STORAGE_BUCKET_NAME:
-    STATICFILES_STORAGE = 'storages.backends.s3boto3.S3StaticStorage'
-    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+# Static files
+STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
 
 # Logging - production level
 LOGGING['handlers']['console']['level'] = 'WARNING'

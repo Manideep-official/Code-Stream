@@ -2,6 +2,21 @@ import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'ax
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from '../utils/authStorage'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+const DEVICE_ID_KEY = 'codestream_device_id'
+
+function getDeviceId(): string {
+  if (typeof window === 'undefined') return 'ssr'
+  try {
+    let existing = localStorage.getItem(DEVICE_ID_KEY)
+    if (!existing) {
+      existing = `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+      localStorage.setItem(DEVICE_ID_KEY, existing)
+    }
+    return existing
+  } catch {
+    return 'web-ephemeral'
+  }
+}
 
 class ApiClient {
   private client: AxiosInstance
@@ -28,8 +43,11 @@ class ApiClient {
     this.client.interceptors.request.use(
       async (config: InternalAxiosRequestConfig) => {
         const token = await getAccessToken()
-        if (token && config.headers) {
-          config.headers.Authorization = `Bearer ${token}`
+        if (config.headers) {
+          config.headers['X-Device-Id'] = getDeviceId()
+          if (token) {
+            config.headers.Authorization = `Bearer ${token}`
+          }
         }
         return config
       },
@@ -136,7 +154,7 @@ class ApiClient {
     }
   }
 
-  async register(data: { email: string; password: string; password_confirm: string; first_name?: string; last_name?: string }) {
+  async register(data: { email: string; password: string; password_confirm: string; first_name: string; last_name: string; phone: string }) {
     const response = await this.client.post('/auth/register/', data)
     const resData = response.data
     const tokenData = resData?.data || resData
@@ -161,7 +179,7 @@ class ApiClient {
     return response.data
   }
 
-  async updateProfile(data: Partial<{ first_name: string; last_name: string; bio: string; avatar: string; country: string; phone: string; preferences: Record<string, unknown> }>) {
+  async updateProfile(data: { preferences: Record<string, unknown> }) {
     const response = await this.client.patch('/auth/users/update_me/', data)
     return response.data
   }
@@ -184,6 +202,16 @@ class ApiClient {
 
   async getCurrentSubscription() {
     const response = await this.client.get('/subscriptions/current/')
+    return response.data
+  }
+
+  async getSubscriptionHistory() {
+    const response = await this.client.get('/subscriptions/history/')
+    return response.data
+  }
+
+  async getMyBillingEvents() {
+    const response = await this.client.get('/subscriptions/my_events/')
     return response.data
   }
 
@@ -283,45 +311,41 @@ class ApiClient {
     return response.data
   }
 
-  // Resource download
+  // Resource download (supports real file blob OR JSON starter payload)
   async downloadResource(resourceId: number) {
-    const response = await this.client.get(`/courses/resources/${resourceId}/download/`)
+    const response = await this.client.get(`/courses/resources/${resourceId}/download/`, {
+      responseType: 'blob',
+    })
+    const contentType = String(response.headers['content-type'] || '')
+    if (contentType.includes('application/json')) {
+      const text = await (response.data as Blob).text()
+      return JSON.parse(text)
+    }
+    const disposition = response.headers['content-disposition'] || ''
+    const match = disposition.match(/filename="?([^"]+)"?/)
+    return {
+      success: true,
+      blob: response.data as Blob,
+      filename: match ? match[1] : `resource-${resourceId}`,
+    }
+  }
+
+  async getLessonResources(lessonId: number) {
+    const response = await this.client.get('/courses/resources/', { params: { lesson: lessonId } })
     return response.data
   }
 
-  // Course / Module / Lesson CRUD (Instructor & Admin)
-  async createCourse(data: Record<string, unknown>) {
-    const response = await this.client.post('/courses/courses/', data)
+  async getLessons(moduleId?: number) {
+    const response = await this.client.get('/courses/lessons/', {
+      params: moduleId ? { module: moduleId } : undefined,
+    })
     return response.data
   }
 
-  async updateCourse(slug: string, data: Record<string, unknown>) {
-    const response = await this.client.patch(`/courses/courses/${slug}/`, data)
-    return response.data
-  }
-
-  async deleteCourse(slug: string) {
-    const response = await this.client.delete(`/courses/courses/${slug}/`)
-    return response.data
-  }
-
-  async createModule(data: Record<string, unknown>) {
-    const response = await this.client.post('/courses/modules/', data)
-    return response.data
-  }
-
-  async deleteModule(id: number) {
-    const response = await this.client.delete(`/courses/modules/${id}/`)
-    return response.data
-  }
-
-  async createLesson(data: Record<string, unknown>) {
-    const response = await this.client.post('/courses/lessons/', data)
-    return response.data
-  }
-
-  async deleteLesson(id: number) {
-    const response = await this.client.delete(`/courses/lessons/${id}/`)
+  async getModules(courseId?: number) {
+    const response = await this.client.get('/courses/modules/', {
+      params: courseId ? { course: courseId } : undefined,
+    })
     return response.data
   }
 
@@ -338,9 +362,42 @@ class ApiClient {
     return response.data
   }
 
+  getCertificateDownloadUrl(certId: number) {
+    return `${API_BASE_URL}/courses/certificates/${certId}/download/`
+  }
+
   // Enrollment endpoints
   async getMyEnrollments() {
     const response = await this.client.get('/courses/enrollments/')
+    return response.data
+  }
+
+  // Quiz endpoints
+  async getQuizzes() {
+    const response = await this.client.get('/courses/quizzes/')
+    return response.data
+  }
+
+  async getQuizAttempts(quizId: number) {
+    const response = await this.client.get(`/courses/quizzes/${quizId}/attempts/`)
+    return response.data
+  }
+
+  async getMyQuizAttempts() {
+    const response = await this.client.get('/courses/quizzes/my_attempts/')
+    return response.data
+  }
+
+  // Local Dev Outbox (DEBUG / LOCAL_MODE only)
+  async getDevOutbox(email?: string) {
+    const response = await this.client.get('/auth/dev-outbox/', {
+      params: email ? { email } : undefined,
+    })
+    return response.data
+  }
+
+  async clearDevOutbox() {
+    const response = await this.client.delete('/auth/dev-outbox/')
     return response.data
   }
 
@@ -361,27 +418,6 @@ class ApiClient {
   // Health check
   async healthCheck() {
     const response = await this.client.get('/health/')
-    return response.data
-  }
-
-  // Admin endpoints
-  async getUserStats() {
-    const response = await this.client.get('/auth/users/stats/')
-    return response.data
-  }
-
-  async getUsers(params?: Record<string, unknown>) {
-    const response = await this.client.get('/auth/users/', { params })
-    return response.data
-  }
-
-  async adminUpdateUser(id: number, data: { role?: string; is_active?: boolean }) {
-    const response = await this.client.patch(`/auth/users/${id}/admin_update/`, data)
-    return response.data
-  }
-
-  async toggleUserSubscription(id: number) {
-    const response = await this.client.post(`/auth/users/${id}/toggle_subscription/`)
     return response.data
   }
 
@@ -442,10 +478,6 @@ export const queryKeys = {
   certificates: {
     list: ['certificates', 'list'] as const,
     verify: (id: string) => ['certificates', 'verify', id] as const,
-  },
-  admin: {
-    stats: ['admin', 'stats'] as const,
-    users: ['admin', 'users'] as const,
   },
   progress: {
     list: ['progress', 'list'] as const,

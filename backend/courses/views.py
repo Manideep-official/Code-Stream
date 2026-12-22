@@ -1,5 +1,9 @@
 """
 Views for Courses app.
+
+Public API is strictly learner-facing (read-only curriculum, enrollment,
+Bunny.net signed streaming, progress tracking, quizzes, and certificates).
+Content & media assets live directly in Bunny.net Storage/CDN and DB.
 """
 
 from rest_framework import status, viewsets, permissions, filters
@@ -7,120 +11,99 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Prefetch
 from django.utils import timezone
-from django.shortcuts import get_object_or_404
 
 from .models import (
     Course, Module, Lesson, LessonResource,
     Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment
 )
 from .serializers import (
-    CourseListSerializer, CourseDetailSerializer, CourseCreateSerializer,
-    ModuleSerializer, ModuleCreateSerializer,
-    LessonSerializer, LessonCreateSerializer,
+    CourseListSerializer, CourseDetailSerializer,
+    ModuleSerializer,
+    LessonSerializer,
     LessonResourceSerializer,
     QuizSerializer, QuizDetailSerializer, QuizAttemptSerializer, QuizSubmitSerializer,
     UserProgressSerializer, CertificateSerializer, CourseEnrollmentSerializer,
 )
-from subscriptions.permissions import HasActiveSubscriptionOrPreview, IsInstructorOrAdmin
+from subscriptions.permissions import HasActiveSubscriptionOrPreview
+from media_streaming.views import StreamRateThrottle
 
 
-class CourseViewSet(viewsets.ModelViewSet):
+class CourseViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    ViewSet for course management.
-    
-    - List/Retrieve: Public (published courses only for non-authenticated)
-    - Create/Update/Delete: Instructor/Admin only
+    Read-only ViewSet for learners & viewers browsing courses, enrolling, and reading curricula.
     """
-    
-    queryset = Course.objects.all()
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+    queryset = Course.objects.filter(is_published=True)
+    permission_classes = [permissions.AllowAny]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['title', 'description', 'language', 'tags']
     ordering_fields = ['created_at', 'published_at', 'title', 'level']
     ordering = ['-published_at', '-created_at']
     lookup_field = 'slug'
-    
-    def get_queryset(self):
-        queryset = Course.objects.select_related('instructor').prefetch_related('modules')
-        
-        user = self.request.user
-        is_admin = user.is_authenticated and (user.is_staff or getattr(user, 'role', '') == 'admin')
-        is_instructor = user.is_authenticated and getattr(user, 'role', '') == 'instructor'
 
-        # Filter by published status for students / public
-        if not is_admin:
-            if is_instructor and self.request.query_params.get('mine') == 'true':
-                queryset = queryset.filter(instructor=user)
-            else:
-                queryset = queryset.filter(is_published=True)
-        
-        # Filter by language
+    def get_queryset(self):
+        queryset = (
+            Course.objects.filter(is_published=True)
+            .select_related('instructor')
+            .prefetch_related('modules')
+        )
+
         language = self.request.query_params.get('language')
         if language:
             queryset = queryset.filter(language__iexact=language)
-        
-        # Filter by level
+
         level = self.request.query_params.get('level')
         if level:
             queryset = queryset.filter(level=level)
-        
-        # Filter by instructor
-        instructor = self.request.query_params.get('instructor')
-        if instructor:
-            queryset = queryset.filter(instructor__id=instructor)
-        
-        # Filter by tag
+
         tag = self.request.query_params.get('tag')
         if tag:
-            queryset = queryset.filter(tags__contains=[tag])
-        
+            from django.db import connection
+            if connection.vendor == 'postgresql':
+                queryset = queryset.filter(tags__contains=[tag])
+            else:
+                matching_ids = [
+                    cid for cid, tags in queryset.values_list('id', 'tags')
+                    if isinstance(tags, list) and any(str(t).lower() == tag.lower() for t in tags)
+                ]
+                queryset = queryset.filter(id__in=matching_ids)
+
         return queryset
-    
+
     def get_serializer_class(self):
         if self.action == 'list':
             return CourseListSerializer
-        if self.action in ['create', 'update', 'partial_update']:
-            return CourseCreateSerializer
         return CourseDetailSerializer
-    
-    def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            return [permissions.IsAuthenticated(), IsInstructorOrAdmin()]
-        return [permissions.AllowAny()]
-    
-    def perform_create(self, serializer):
-        serializer.save(instructor=self.request.user)
-    
+
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def enroll(self, request, slug=None):
         """Enroll current user in course."""
         course = self.get_object()
-        
-        # Check if already enrolled
+
         enrollment, created = CourseEnrollment.objects.get_or_create(
             user=request.user,
             course=course,
             defaults={'total_lessons': course.total_lessons}
         )
-        
+
         if not created:
             return Response({
                 'success': True,
                 'message': 'Already enrolled in this course',
                 'data': CourseEnrollmentSerializer(enrollment).data,
             })
-        
+
         return Response({
             'success': True,
             'message': 'Successfully enrolled',
             'data': CourseEnrollmentSerializer(enrollment).data,
         }, status=status.HTTP_201_CREATED)
-    
+
     @action(detail=True, methods=['get'], permission_classes=[permissions.IsAuthenticated])
     def my_progress(self, request, slug=None):
         """Get current user's progress in this course."""
         course = self.get_object()
-        
+
         try:
             enrollment = course.enrollments.get(user=request.user)
         except CourseEnrollment.DoesNotExist:
@@ -128,15 +111,14 @@ class CourseViewSet(viewsets.ModelViewSet):
                 'success': False,
                 'error': {'code': 'not_enrolled', 'message': 'Not enrolled in this course'}
             }, status=status.HTTP_404_NOT_FOUND)
-        
-        # Get lesson progress
+
         progress = UserProgress.objects.filter(
             user=request.user,
             lesson__module__course=course
         ).select_related('lesson', 'lesson__module')
-        
+
         serializer = UserProgressSerializer(progress, many=True)
-        
+
         return Response({
             'success': True,
             'data': {
@@ -144,220 +126,199 @@ class CourseViewSet(viewsets.ModelViewSet):
                 'lesson_progress': serializer.data,
             }
         })
-    
+
     @action(detail=True, methods=['get'], permission_classes=[permissions.AllowAny])
     def curriculum(self, request, slug=None):
         """Get course curriculum outline; LessonSerializer enforces OTT access control on payloads."""
         course = self.get_object()
-        
         modules = course.modules.prefetch_related(
             Prefetch('lessons', queryset=Lesson.objects.filter(is_published=True).order_by('order'))
         ).order_by('order')
-        
+
         serializer = ModuleSerializer(modules, many=True, context={'request': request})
-        
+
         return Response({
             'success': True,
             'data': serializer.data,
         })
 
 
-class ModuleViewSet(viewsets.ModelViewSet):
-    """ViewSet for module management."""
-    
-    queryset = Module.objects.all()
+class ModuleViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only ViewSet for published course modules."""
+
+    queryset = Module.objects.filter(course__is_published=True)
     serializer_class = ModuleSerializer
-    permission_classes = [permissions.IsAuthenticated, IsInstructorOrAdmin]
+    permission_classes = [permissions.AllowAny]
     filter_backends = [filters.OrderingFilter]
     ordering_fields = ['order']
     ordering = ['order']
-    
+
     def get_queryset(self):
-        user = self.request.user
-        if user.is_staff or getattr(user, 'role', '') == 'admin':
-            qs = Module.objects.all()
-        else:
-            qs = Module.objects.filter(course__instructor=user) | Module.objects.filter(course__instructor__isnull=True)
+        qs = Module.objects.filter(course__is_published=True)
         course_id = self.request.query_params.get('course')
         if course_id:
             qs = qs.filter(course_id=course_id)
         return qs
-    
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return ModuleCreateSerializer
-        return ModuleSerializer
-    
-    def get_serializer_context(self):
-        context = super().get_serializer_context()
-        if self.action == 'create':
-            course_id = self.request.data.get('course')
-            if course_id:
-                context['course'] = get_object_or_404(Course, id=course_id)
-        return context
 
 
-class LessonViewSet(viewsets.ModelViewSet):
-    """ViewSet for lesson management."""
-    
-    queryset = Lesson.objects.all()
+class LessonViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only ViewSet for published lessons, Bunny CDN signed streams, and learner progress."""
+
+    queryset = Lesson.objects.filter(is_published=True, module__course__is_published=True)
     serializer_class = LessonSerializer
-    permission_classes = [permissions.IsAuthenticated, IsInstructorOrAdmin]
+    permission_classes = [permissions.IsAuthenticated]
     filter_backends = [filters.OrderingFilter]
     ordering_fields = ['order']
     ordering = ['order']
-    
-    def get_queryset(self):
-        user = self.request.user
-        if user.is_staff or getattr(user, 'role', '') == 'admin':
-            return Lesson.objects.all()
-        return Lesson.objects.filter(module__course__instructor=user) | \
-               Lesson.objects.filter(module__course__instructor__isnull=True)
 
-    def get_permissions(self):
-        if self.action in ['stream', 'progress']:
-            return [permissions.IsAuthenticated()]
-        return [permissions.IsAuthenticated(), IsInstructorOrAdmin()]
-    
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return LessonCreateSerializer
-        return LessonSerializer
-    
-    def get_serializer_context(self):
-        context = super().get_serializer_context()
-        if self.action == 'create':
-            module_id = self.request.data.get('module')
-            if module_id:
-                context['module'] = get_object_or_404(Module, id=module_id)
-        return context
-    
-    @action(detail=True, methods=['get'], permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview])
+    def get_queryset(self):
+        qs = Lesson.objects.filter(
+            is_published=True,
+            module__course__is_published=True,
+        ).select_related('module', 'module__course')
+        module_id = self.request.query_params.get('module')
+        if module_id:
+            qs = qs.filter(module_id=module_id)
+        return qs
+
+    @action(
+        detail=True,
+        methods=['get'],
+        permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview],
+        throttle_classes=[StreamRateThrottle],
+    )
     def stream(self, request, pk=None):
-        """Get signed streaming URL for lesson (with local testing fallback)."""
+        """Get Bunny CDN (or local dev) signed streaming URL for a lesson."""
+        from media_streaming.local_signer import sign_local_stream_token
+        from media_streaming.services import BunnyStreamSigner
+        from media_streaming.views import (
+            MAX_CONCURRENT_STREAMS,
+            _bunny_configured,
+            _device_fingerprint,
+            _register_active_stream,
+        )
+
         lesson = self.get_object()
-        
-        if not lesson.hls_playlist_path:
+        media_path = lesson.hls_playlist_path or lesson.video_s3_key
+        if not media_path:
             return Response({
                 'success': False,
                 'error': {'code': 'no_video', 'message': 'Video not available'}
             }, status=status.HTTP_404_NOT_FOUND)
 
-        from django.conf import settings
-        cf_key_id = getattr(settings, 'CLOUDFRONT_KEY_ID', '')
-        cf_private_key = getattr(settings, 'CLOUDFRONT_PRIVATE_KEY', '')
-        cf_domain = getattr(settings, 'CLOUDFRONT_DOMAIN', '')
-        cloudfront_configured = bool(
-            cf_key_id
-            and '...' not in cf_key_id
-            and cf_domain
-            and cf_private_key
-            and '-----BEGIN' in cf_private_key
-            and '...' not in cf_private_key
-        )
+        if not _register_active_stream(request.user.id, _device_fingerprint(request)):
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'concurrent_stream_limit',
+                    'message': f'Maximum {MAX_CONCURRENT_STREAMS} simultaneous video streams allowed per account.',
+                }
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
-        if not cloudfront_configured:
-            demo_streams = [
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-            ]
+        if not _bunny_configured():
+            token, exp = sign_local_stream_token(lesson.id, request.user.id, 120)
+            local_url = request.build_absolute_uri(
+                f"/api/v1/media/local-stream/{lesson.id}/?token={token}&exp={exp}&uid={request.user.id}"
+            )
             return Response({
                 'success': True,
                 'data': {
-                    'stream_url': demo_streams[lesson.id % len(demo_streams)],
+                    'stream_url': local_url,
                     'stream_type': 'video/mp4',
                     'expires_in_minutes': 120,
+                    'mode': 'local',
                 }
             })
 
-        from media_streaming.services import CloudFrontStreamSigner
-        signer = CloudFrontStreamSigner(
-            key_id=settings.CLOUDFRONT_KEY_ID,
-            private_key_pem=settings.CLOUDFRONT_PRIVATE_KEY,
-            domain=settings.CLOUDFRONT_DOMAIN
-        )
-        signed_url = signer.generate_signed_hls_url(lesson.hls_playlist_path)
+        signer = BunnyStreamSigner()
+        signed_url = signer.generate_signed_hls_url(media_path, expire_minutes=120)
+        stream_type = 'application/x-mpegURL' if str(media_path).lower().endswith('.m3u8') else 'video/mp4'
         return Response({
             'success': True,
             'data': {
                 'stream_url': signed_url,
-                'stream_type': 'application/x-mpegURL',
+                'stream_type': stream_type,
                 'expires_in_minutes': 120,
+                'mode': 'bunny',
             }
         })
-    
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview])
     def progress(self, request, pk=None):
         """Update playback progress."""
         lesson = self.get_object()
-        position = request.data.get('position_seconds', 0)
-        watch_time_delta = request.data.get('watch_time_delta', 0)
-        
+        position = max(0, int(request.data.get('position_seconds', 0) or 0))
+        watch_time_delta = min(max(0, int(request.data.get('watch_time_delta', 0) or 0)), 30)
+
         progress, _ = UserProgress.objects.get_or_create(
             user=request.user,
             lesson=lesson
         )
-        
+
         progress.update_position(position, watch_time_delta)
-        
-        # Update enrollment progress
+
         enrollment = CourseEnrollment.objects.filter(
             user=request.user, course=lesson.course
         ).first()
         if enrollment:
             enrollment.update_progress()
-        
+
         return Response({
             'success': True,
             'data': UserProgressSerializer(progress).data,
         })
 
 
-class LessonResourceViewSet(viewsets.ModelViewSet):
-    """ViewSet for lesson resources."""
-    
-    queryset = LessonResource.objects.all()
+class LessonResourceViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only ViewSet for lesson resources hosted in Bunny Storage/CDN (or local dev)."""
+
+    queryset = LessonResource.objects.filter(lesson__module__course__is_published=True)
     serializer_class = LessonResourceSerializer
-    permission_classes = [permissions.IsAuthenticated, IsInstructorOrAdmin]
-    
+    permission_classes = [permissions.IsAuthenticated]
+
     def get_queryset(self):
-        user = self.request.user
-        if user.is_staff or getattr(user, 'role', '') == 'admin':
-            return LessonResource.objects.all()
-        return LessonResource.objects.filter(lesson__module__course__instructor=user)
+        qs = LessonResource.objects.filter(
+            lesson__module__course__is_published=True
+        ).select_related('lesson', 'lesson__module', 'lesson__module__course')
+        lesson_id = self.request.query_params.get('lesson')
+        if lesson_id:
+            qs = qs.filter(lesson_id=lesson_id)
+        return qs
 
     def get_permissions(self):
         if self.action == 'download':
             return [permissions.IsAuthenticated(), HasActiveSubscriptionOrPreview()]
-        return [permissions.IsAuthenticated(), IsInstructorOrAdmin()]
-    
+        return [permissions.IsAuthenticated()]
+
     @action(detail=True, methods=['get'], permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview])
     def download(self, request, pk=None):
-        """Get signed download URL for resource (with local testing fallback)."""
+        """Serve local file or Bunny CDN signed download URL for lesson resource."""
+        from django.http import FileResponse
+        from media_streaming.local_signer import resolve_local_media_path
+        from media_streaming.services import BunnyStreamSigner
+        from media_streaming.views import _bunny_configured
+
         resource = self.get_object()
-        from django.conf import settings
 
-        aws_configured = bool(
-            getattr(settings, 'AWS_STORAGE_BUCKET_NAME', '')
-            and getattr(settings, 'AWS_ACCESS_KEY_ID', '')
-            and 'your_' not in getattr(settings, 'AWS_ACCESS_KEY_ID', '')
-        )
-
-        if aws_configured:
-            import boto3
-            s3 = boto3.client('s3')
-            url = s3.generate_presigned_url(
-                'get_object',
-                Params={'Bucket': settings.AWS_STORAGE_BUCKET_NAME, 'Key': resource.file_s3_key},
-                ExpiresIn=3600
+        # 1. Check real local disk file first
+        local_file = resolve_local_media_path(resource.file_s3_key)
+        if local_file:
+            return FileResponse(
+                open(local_file, 'rb'),
+                as_attachment=True,
+                filename=f"{resource.title.lower().replace(' ', '_')}.{resource.file_type or local_file.suffix.lstrip('.') or 'txt'}",
             )
+
+        # 2. Bunny CDN signed download URL when configured
+        if _bunny_configured() and resource.file_s3_key and not resource.file_s3_key.startswith('local://'):
+            signer = BunnyStreamSigner()
+            url = signer.generate_signed_url(resource.file_s3_key, expire_minutes=60)
             return Response({
                 'success': True,
-                'data': {'download_url': url}
+                'data': {'download_url': url, 'mode': 'bunny'}
             })
 
-        # Local testing fallback: generate inline starter content payload
+        # 3. Local testing starter file fallback
         sample_content = (
             f"# {resource.title}\n"
             f"# Lesson: {resource.lesson.title}\n"
@@ -373,47 +334,39 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
         })
 
 
-class QuizViewSet(viewsets.ModelViewSet):
-    """ViewSet for quiz management and student quiz attempts."""
-    
-    queryset = Quiz.objects.all()
+class QuizViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only ViewSet for quizzes and learner quiz attempts."""
+
+    queryset = Quiz.objects.filter(lesson__module__course__is_published=True)
     serializer_class = QuizSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
-        user = self.request.user
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            if user.is_staff or getattr(user, 'role', '') == 'admin':
-                return Quiz.objects.all()
-            return Quiz.objects.filter(lesson__module__course__instructor=user)
-        # Learners can access quizzes belonging to published courses
-        return Quiz.objects.filter(lesson__module__course__is_published=True).select_related('lesson', 'lesson__module__course')
+        return Quiz.objects.filter(
+            lesson__module__course__is_published=True
+        ).select_related('lesson', 'lesson__module__course')
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            return [permissions.IsAuthenticated(), IsInstructorOrAdmin()]
         if self.action in ['retrieve', 'attempt', 'submit']:
             return [permissions.IsAuthenticated(), HasActiveSubscriptionOrPreview()]
         return [permissions.IsAuthenticated()]
-    
+
     def get_serializer_class(self):
         if self.action == 'retrieve':
             return QuizDetailSerializer
         return QuizSerializer
-    
+
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview])
     def attempt(self, request, pk=None):
         """Start or resume a quiz attempt."""
         quiz = self.get_object()
 
-        # Check object-level preview/subscription access cleanly
-        if not quiz.lesson.is_preview and not request.user.has_active_subscription() and not request.user.is_staff and request.user.role != 'admin':
+        if not quiz.lesson.is_preview and not request.user.has_active_subscription():
             return Response({
                 'success': False,
                 'error': {'code': 'subscription_required', 'message': 'Active subscription required for this quiz'}
             }, status=status.HTTP_403_FORBIDDEN)
 
-        # Resume incomplete attempt if one exists
         active_attempt = quiz.attempts.filter(user=request.user, completed_at__isnull=True).first()
         if active_attempt:
             serializer = QuizDetailSerializer(quiz, context={'request': request})
@@ -424,21 +377,20 @@ class QuizViewSet(viewsets.ModelViewSet):
                     'quiz': serializer.data,
                 }
             })
-        
-        # Check max attempts
+
         attempt_count = quiz.attempts.filter(user=request.user).count()
         if attempt_count >= quiz.max_attempts:
             return Response({
                 'success': False,
                 'error': {'code': 'max_attempts', 'message': 'Maximum attempts reached'}
             }, status=status.HTTP_400_BAD_REQUEST)
-        
+
         attempt = QuizAttempt.objects.create(
             user=request.user,
             quiz=quiz,
             answers={}
         )
-        
+
         serializer = QuizDetailSerializer(quiz, context={'request': request})
         return Response({
             'success': True,
@@ -447,45 +399,61 @@ class QuizViewSet(viewsets.ModelViewSet):
                 'quiz': serializer.data,
             }
         })
-    
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated, HasActiveSubscriptionOrPreview])
     def submit(self, request, pk=None):
         """Submit quiz answers."""
         quiz = self.get_object()
-        
-        # Get latest attempt
+        if not quiz.lesson.is_preview and not request.user.has_active_subscription():
+            return Response({
+                'success': False,
+                'error': {'code': 'subscription_required', 'message': 'Active subscription required for this quiz'}
+            }, status=status.HTTP_403_FORBIDDEN)
+
         attempt = quiz.attempts.filter(user=request.user, completed_at__isnull=True).first()
         if not attempt:
             return Response({
                 'success': False,
                 'error': {'code': 'no_attempt', 'message': 'No active attempt found'}
             }, status=status.HTTP_400_BAD_REQUEST)
-        
+
         serializer = QuizSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         answers = serializer.validated_data['answers']
+        if not isinstance(answers, dict):
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_answers', 'message': 'Answers must be an object mapping question indices'}
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         time_spent = serializer.validated_data.get('time_spent_seconds', 0)
-        
-        # Calculate score
+
         correct = 0
         total = len(quiz.questions)
-        
+
         for i, question in enumerate(quiz.questions):
             user_answer = answers.get(str(i))
             if user_answer == question.get('correct_answer'):
                 correct += 1
-        
+
         score = int((correct / total) * 100) if total > 0 else 0
         passed = score >= quiz.passing_score
-        
+
         attempt.answers = answers
         attempt.score = score
         attempt.passed = passed
-        attempt.time_spent_seconds = time_spent
+        attempt.time_spent_seconds = max(0, int(time_spent or 0))
         attempt.completed_at = timezone.now()
         attempt.save()
-        
+
+        enrollment = CourseEnrollment.objects.filter(
+            user=request.user,
+            course=quiz.lesson.module.course,
+        ).first()
+        if enrollment:
+            enrollment.update_progress()
+
         return Response({
             'success': True,
             'data': {
@@ -497,18 +465,37 @@ class QuizViewSet(viewsets.ModelViewSet):
             }
         })
 
+    @action(detail=True, methods=['get'], permission_classes=[permissions.IsAuthenticated])
+    def attempts(self, request, pk=None):
+        """Get current user's attempt history for this quiz."""
+        quiz = self.get_object()
+        attempts = quiz.attempts.filter(user=request.user).order_by('-started_at')
+        return Response({
+            'success': True,
+            'data': QuizAttemptSerializer(attempts, many=True).data,
+        })
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.IsAuthenticated])
+    def my_attempts(self, request):
+        """Get all quiz attempts for the current user across courses."""
+        attempts = QuizAttempt.objects.filter(user=request.user).select_related('quiz', 'quiz__lesson').order_by('-started_at')[:50]
+        return Response({
+            'success': True,
+            'data': QuizAttemptSerializer(attempts, many=True).data,
+        })
+
 
 class UserProgressViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for user progress (read-only)."""
-    
+
     serializer_class = UserProgressSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         return UserProgress.objects.filter(user=self.request.user).select_related(
             'lesson', 'lesson__module', 'lesson__module__course'
         )
-    
+
     @action(detail=False, methods=['get'])
     def continue_watching(self, request):
         """Get lessons user was recently watching."""
@@ -516,7 +503,7 @@ class UserProgressViewSet(viewsets.ReadOnlyModelViewSet):
             completed=False,
             last_position_seconds__gt=0
         ).order_by('-last_accessed_at')[:5]
-        
+
         serializer = self.get_serializer(progress, many=True)
         return Response({
             'success': True,
@@ -525,17 +512,41 @@ class UserProgressViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
-    """ViewSet for certificates."""
-    
+    """ViewSet for user certificates (strictly scoped to current learner + public verify)."""
+
     queryset = Certificate.objects.all()
     serializer_class = CertificateSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
-        if self.request.user.is_staff:
-            return Certificate.objects.all().select_related('user', 'course')
         return Certificate.objects.filter(user=self.request.user).select_related('course')
-    
+
+    @action(detail=True, methods=['get'], permission_classes=[permissions.AllowAny])
+    def download(self, request, pk=None):
+        """Download a freshly generated PDF certificate for an unrevoked certificate."""
+        from django.http import HttpResponse
+        from .pdf import generate_certificate_pdf
+
+        try:
+            certificate = Certificate.objects.select_related('user', 'course').get(id=pk, is_revoked=False)
+        except Certificate.DoesNotExist:
+            return Response({
+                'success': False,
+                'error': {'code': 'not_found', 'message': 'Certificate not found or revoked'}
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        pdf_bytes = generate_certificate_pdf(
+            certificate_id=certificate.certificate_id,
+            user_name=certificate.user.get_full_name() or certificate.user.email,
+            course_title=certificate.course.title,
+            issued_at=certificate.issued_at,
+            final_score=certificate.final_score,
+            verification_url=certificate.get_verification_url(),
+        )
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{certificate.certificate_id}.pdf"'
+        return response
+
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def verify(self, request):
         """Verify a certificate by ID."""
@@ -545,18 +556,22 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
                 'success': False,
                 'error': {'code': 'missing_id', 'message': 'certificate_id parameter required'}
             }, status=status.HTTP_400_BAD_REQUEST)
-        
+
         try:
-            certificate = Certificate.objects.get(certificate_id=cert_id, is_revoked=False)
+            certificate = Certificate.objects.select_related('user', 'course').get(certificate_id=cert_id, is_revoked=False)
             return Response({
                 'success': True,
                 'data': {
+                    'id': certificate.id,
                     'valid': True,
                     'certificate_id': certificate.certificate_id,
-                    'user_name': certificate.user.get_full_name(),
+                    'user_name': certificate.user.get_full_name() or certificate.user.email,
                     'course_title': certificate.course.title,
+                    'course_slug': certificate.course.slug,
                     'issued_at': certificate.issued_at,
                     'final_score': certificate.final_score,
+                    'verification_url': certificate.get_verification_url(),
+                    'download_url': f"/api/v1/courses/certificates/{certificate.id}/download/",
                 }
             })
         except Certificate.DoesNotExist:
@@ -568,13 +583,13 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
 class CourseEnrollmentViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for course enrollments."""
-    
+
     serializer_class = CourseEnrollmentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         return CourseEnrollment.objects.filter(user=self.request.user).select_related('course')
-    
+
     @action(detail=True, methods=['post'])
     def update_progress(self, request, pk=None):
         """Manually trigger progress update."""

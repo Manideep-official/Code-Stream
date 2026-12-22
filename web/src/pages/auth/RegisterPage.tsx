@@ -8,7 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
-import { Mail, Lock, User, Eye, EyeOff, CheckCircle } from 'lucide-react'
+import { Mail, Lock, User, Phone, Eye, EyeOff, CheckCircle } from 'lucide-react'
 import { Github, Chrome } from '../../components/ui/Icons'
 import { cn } from '../../lib/utils'
 
@@ -28,6 +28,7 @@ export function RegisterPage() {
     firstName: '',
     lastName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
   })
@@ -51,6 +52,15 @@ export function RegisterPage() {
         if (!value) return 'Email is required'
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Invalid email format'
         break
+      case 'phone': {
+        const cleaned = value.trim()
+        const digits = cleaned.replace(/\D/g, '')
+        if (!cleaned) return 'Mobile number is required'
+        if (!/^\+?[0-9\-\s()]{7,20}$/.test(cleaned) || digits.length < 10 || digits.length > 10) {
+          return 'Enter a valid mobile number (10–15 digits)'
+        }
+        break
+      }
       case 'password':
         if (!value) return 'Password is required'
         if (value.length < 8) return 'Password must be at least 8 characters'
@@ -98,6 +108,7 @@ export function RegisterPage() {
       firstName: true,
       lastName: true,
       email: true,
+      phone: true,
       password: true,
       confirmPassword: true,
     })
@@ -119,11 +130,12 @@ export function RegisterPage() {
     setIsLoading(true)
     try {
       const response = await api.register({
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
         password_confirm: formData.confirmPassword,
-        first_name: formData.firstName,
-        last_name: formData.lastName,
+        first_name: formData.firstName.trim(),
+        last_name: formData.lastName.trim(),
+        phone: formData.phone.trim(),
       })
 
       if (response.success && response.data) {
@@ -131,16 +143,16 @@ export function RegisterPage() {
         toast.success('Account created! Please verify your email.')
         navigate('/dashboard', { replace: true })
       } else {
-        if (response.error?.details?.email) {
-          setErrors({ email: response.error.details.email[0] })
-        }
+        const details = response.error?.details
+        if (details?.email) setErrors((prev) => ({ ...prev, email: details.email[0] }))
+        if (details?.phone) setErrors((prev) => ({ ...prev, phone: details.phone[0] }))
         toast.error(response.error?.message || 'Registration failed')
       }
     } catch (error: unknown) {
       const err = error as { response?: { data?: { error?: { message?: string; details?: Record<string, string[]> } } } }
-      if (err.response?.data?.error?.details?.email) {
-        setErrors({ email: err.response.data.error.details.email[0] })
-      }
+      const details = err.response?.data?.error?.details
+      if (details?.email) setErrors((prev) => ({ ...prev, email: details.email[0] }))
+      if (details?.phone) setErrors((prev) => ({ ...prev, phone: details.phone[0] }))
       toast.error(err.response?.data?.error?.message || 'Registration failed. Please try again.')
     } finally {
       setIsLoading(false)
@@ -212,6 +224,23 @@ export function RegisterPage() {
               placeholder="you@example.com"
               autoComplete="email"
               leftIcon={<Mail className="h-5 w-5" aria-hidden="true" />}
+              disabled={isLoading}
+            />
+          </div>
+
+          <div>
+            <Input
+              label="Mobile Number"
+              name="phone"
+              type="tel"
+              value={formData.phone}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              error={touched.phone ? errors.phone : undefined}
+              placeholder="+1 555 000 0000"
+              helperText="Registration details (name, email, and mobile number) are permanent for account security."
+              autoComplete="tel"
+              leftIcon={<Phone className="h-5 w-5" aria-hidden="true" />}
               disabled={isLoading}
             />
           </div>

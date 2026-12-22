@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { DashboardLayout, MainLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
-import { Trophy, Award, CheckCircle, Share2, Copy, ExternalLink, Search, AlertCircle } from 'lucide-react'
+import { Trophy, Award, CheckCircle, Share2, Copy, ExternalLink, Search, AlertCircle, Download, Printer } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import toast from 'react-hot-toast'
 
@@ -17,12 +17,14 @@ interface Certificate {
   id: number
   certificate_id: string
   course_title: string
+  course_slug?: string
   user_name: string
   issued_at: string
   expires_at: string | null
   is_revoked: boolean
   final_score: number
   verification_url: string
+  download_url?: string
 }
 
 export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean }) {
@@ -61,10 +63,6 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
     }
   }, [paramCertId])
 
-  const handleVerify = async () => {
-    await runVerification(verifyId)
-  }
-
   const copyToClipboard = async (text: string) => {
     await navigator.clipboard.writeText(text)
     toast.success('Copied to clipboard!')
@@ -86,44 +84,81 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
   if (verifyOnly) {
     return (
       <MainLayout>
-        <div className="min-h-[75vh] flex items-center justify-center bg-bg-secondary px-4 py-12">
-          <Card className="w-full max-w-md p-8">
-            <div className="text-center mb-6">
-              <Trophy className="h-14 w-14 mx-auto text-primary-600 mb-3" />
-              <h1 className="text-2xl font-extrabold text-navy-900 mb-2">Verify Certificate</h1>
-              <p className="text-sm text-text-muted">Enter a CodeStream certificate ID to verify its authenticity</p>
-            </div>
-            <div className="space-y-4">
-              <input
-                type="text"
-                value={verifyId}
-                onChange={(e) => setVerifyId(e.target.value)}
-                placeholder="CS-PYT-A1B2C3D4"
-                className="w-full px-4 py-2.5 bg-white border border-border-primary rounded-lg text-navy-900 placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
-              />
-              <Button className="w-full" onClick={handleVerify} isLoading={verifying}>
-                Verify Certificate
-              </Button>
-              {verifyResult && (
-                <div className={cn('p-4 rounded-xl border', verifyResult.valid ? 'bg-success-50 border-success-500/30' : 'bg-error-50 border-error-500/30')}>
-                  {verifyResult.valid ? (
-                    <div className="space-y-1.5 text-sm">
-                      <p className="font-bold text-success-700 flex items-center gap-2">
-                        <CheckCircle className="h-5 w-5" /> Certificate is valid
-                      </p>
-                      <p className="text-navy-900 font-semibold">{verifyResult.data?.course_title}</p>
-                      <p className="text-text-secondary">Issued to: {verifyResult.data?.user_name}</p>
-                      <p className="text-text-secondary">Score: {verifyResult.data?.final_score}%</p>
-                    </div>
-                  ) : (
-                    <p className="text-error-600 font-medium flex items-center gap-2 text-sm">
-                      <AlertCircle className="h-5 w-5" /> Certificate not found or revoked
-                    </p>
-                  )}
+        <div className="min-h-[75vh] hero-gradient editorial-grid flex items-center justify-center px-4 py-14">
+          <div className="w-full max-w-2xl space-y-6">
+            <Card className="p-8 no-print">
+              <div className="text-center mb-6">
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-100 dark:bg-primary-500/20 flex items-center justify-center">
+                  <Trophy className="h-8 w-8 text-primary-600 dark:text-teal-300" />
+                </div>
+                <h1 className="font-display text-3xl font-bold text-text-primary mb-2">Verify Certificate</h1>
+                <p className="text-sm text-text-muted">Enter a CodeStream certificate ID to verify authenticity or download the official PDF.</p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  value={verifyId}
+                  onChange={(e) => setVerifyId(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && runVerification(verifyId)}
+                  placeholder="CS-PYT-A1B2C3D4"
+                  className="flex-1 px-4 py-2.5 bg-bg-card border border-border-primary rounded-xl font-mono text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
+                />
+                <Button onClick={() => runVerification(verifyId)} isLoading={verifying}>
+                  Verify
+                </Button>
+              </div>
+              {verifyResult && !verifyResult.valid && (
+                <div className="mt-4 p-4 rounded-xl bg-error-50 dark:bg-error-500/10 border border-error-500/30">
+                  <p className="text-error-600 dark:text-error-400 font-medium flex items-center gap-2 text-sm">
+                    <AlertCircle className="h-5 w-5" /> Certificate not found or revoked.
+                  </p>
                 </div>
               )}
-            </div>
-          </Card>
+            </Card>
+
+            {verifyResult?.valid && verifyResult.data && (
+              <Card className="p-8 sm:p-10 print-certificate border-2 border-navy-900 dark:border-primary-500 text-center space-y-5 relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-2 bg-primary-500" />
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-success-100 text-success-700 text-xs font-bold">
+                  <CheckCircle className="h-4 w-4" /> VERIFIED CODESTREAM CREDENTIAL
+                </div>
+                <p className="text-sm text-text-muted uppercase tracking-widest font-semibold">Certificate of Completion</p>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
+                  {verifyResult.data.user_name}
+                </h2>
+                <p className="text-text-secondary">has successfully completed</p>
+                <h3 className="font-display text-2xl font-bold text-primary-600 dark:text-teal-300">
+                  {verifyResult.data.course_title}
+                </h3>
+                <div className="flex flex-wrap justify-center gap-6 pt-4 border-t border-border-primary text-sm">
+                  <div>
+                    <p className="text-xs uppercase text-text-muted">Score</p>
+                    <p className="font-mono font-bold text-text-primary">{verifyResult.data.final_score}%</p>
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase text-text-muted">Issued</p>
+                    <p className="font-semibold text-text-primary">{formatDate(verifyResult.data.issued_at)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase text-text-muted">Certificate ID</p>
+                    <p className="font-mono font-bold text-primary-600 dark:text-teal-300">{verifyResult.data.certificate_id}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-center gap-3 pt-4 no-print">
+                  {verifyResult.data.id && (
+                    <Button asChild>
+                      <a href={api.getCertificateDownloadUrl(verifyResult.data.id)} target="_blank" rel="noopener noreferrer">
+                        <Download className="h-4 w-4" /> Download Official PDF
+                      </a>
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={() => window.print()}>
+                    <Printer className="h-4 w-4" /> Print Certificate
+                  </Button>
+                </div>
+              </Card>
+            )}
+          </div>
         </div>
       </MainLayout>
     )
@@ -134,31 +169,63 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
       <div className="space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-text-primary">My Certificates</h1>
-            <p className="text-text-secondary">{certificates.length} certificate{certificates.length !== 1 ? 's' : ''} earned</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 dark:text-teal-300 font-semibold mb-1">
+              Credentials
+            </p>
+            <h1 className="font-display text-3xl font-bold text-text-primary">My Certificates</h1>
+            <p className="text-text-muted">{certificates.length} certificate{certificates.length !== 1 ? 's' : ''} earned</p>
           </div>
           <Button variant="outline" onClick={() => setVerifyDialogOpen(true)}>
-            <Search className="h-4 w-4 mr-2" /> Verify Certificate
+            <Search className="h-4 w-4" /> Verify Any ID
           </Button>
         </div>
 
         {isLoading ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <Card key={i} className="animate-pulse h-64" />
-            ))}
+            {[...Array(3)].map((_, i) => <Card key={i} className="animate-pulse h-64" />)}
           </div>
         ) : certificates.length === 0 ? (
           <Card className="text-center py-16">
-            <Trophy className="h-16 w-16 mx-auto text-text-muted mb-4" />
-            <h3 className="text-xl font-semibold text-text-primary mb-2">No certificates yet</h3>
-            <p className="text-text-secondary mb-6">Complete courses to earn verified certificates</p>
+            <Trophy className="h-14 w-14 mx-auto text-text-muted mb-4 opacity-50" />
+            <h3 className="font-display text-xl font-bold text-text-primary mb-2">No certificates yet</h3>
+            <p className="text-text-muted mb-6">Complete all lessons and quizzes in any track to auto-generate your PDF certificate.</p>
             <Button asChild><Link to="/courses">Browse Courses</Link></Button>
           </Card>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {certificates.map((cert: Certificate) => (
-              <CertificateCard key={cert.id} certificate={cert} onShare={shareCertificate} onCopy={copyToClipboard} />
+              <Card key={cert.id} className="h-full p-6 flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 rounded-2xl bg-warning-100 dark:bg-warning-500/20 flex items-center justify-center">
+                    <Award className="h-6 w-6 text-warning-600 dark:text-warning-400" />
+                  </div>
+                  <Badge variant={cert.is_revoked ? 'error' : 'success'}>{cert.is_revoked ? 'Revoked' : 'Verified'}</Badge>
+                </div>
+                <h3 className="font-display font-bold text-lg text-text-primary mb-1">{cert.course_title}</h3>
+                <p className="text-sm text-text-muted mb-1">Issued: {formatDate(cert.issued_at)}</p>
+                <p className="text-sm text-text-secondary mb-3">Final Score: <span className="font-mono font-bold">{cert.final_score}%</span></p>
+                <p className="text-xs font-mono text-primary-600 dark:text-teal-300 bg-bg-secondary px-2.5 py-1.5 rounded-lg mb-4 truncate">
+                  {cert.certificate_id}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button size="sm" className="flex-1" asChild>
+                    <a href={api.getCertificateDownloadUrl(cert.id)} target="_blank" rel="noopener noreferrer">
+                      <Download className="h-4 w-4" /> PDF
+                    </a>
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => shareCertificate(cert)}>
+                    <Share2 className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => copyToClipboard(`${window.location.origin}/verify/${cert.certificate_id}`)}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={`/verify/${cert.certificate_id}`}>
+                      <ExternalLink className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              </Card>
             ))}
           </div>
         )}
@@ -170,32 +237,29 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
               <DialogDescription>Enter a certificate ID to verify its authenticity</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">Certificate ID</label>
-                <input
-                  type="text"
-                  value={verifyId}
-                  onChange={(e) => setVerifyId(e.target.value)}
-                  placeholder="CS-PYT-A1B2C3D4"
-                  className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-                />
-              </div>
-              <Button className="w-full" onClick={handleVerify} isLoading={verifying}>
+              <input
+                type="text"
+                value={verifyId}
+                onChange={(e) => setVerifyId(e.target.value)}
+                placeholder="CS-PYT-A1B2C3D4"
+                className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-xl font-mono text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+              />
+              <Button className="w-full" onClick={() => runVerification(verifyId)} isLoading={verifying}>
                 Verify
               </Button>
               {verifyResult && (
-                <div className={cn('p-4 rounded-lg', verifyResult.valid ? 'bg-success-500/10 border border-success-500/30' : 'bg-error-500/10 border border-error-500/30')}>
+                <div className={cn('p-4 rounded-xl', verifyResult.valid ? 'bg-success-500/10 border border-success-500/30' : 'bg-error-500/10 border border-error-500/30')}>
                   {verifyResult.valid ? (
-                    <div className="space-y-2">
-                      <p className="font-medium text-success-500 flex items-center gap-2">
+                    <div className="space-y-1.5 text-sm">
+                      <p className="font-bold text-success-600 dark:text-success-400 flex items-center gap-2">
                         <CheckCircle className="h-5 w-5" /> Certificate is valid
                       </p>
-                      <p className="text-sm text-text-secondary">{verifyResult.data?.course_title}</p>
-                      <p className="text-sm text-text-secondary">Issued to: {verifyResult.data?.user_name}</p>
-                      <p className="text-sm text-text-secondary">Score: {verifyResult.data?.final_score}%</p>
+                      <p className="text-text-primary font-semibold">{verifyResult.data?.course_title}</p>
+                      <p className="text-text-secondary">Issued to: {verifyResult.data?.user_name}</p>
+                      <p className="text-text-secondary">Score: {verifyResult.data?.final_score}%</p>
                     </div>
                   ) : (
-                    <p className="text-error-500 flex items-center gap-2">
+                    <p className="text-error-500 flex items-center gap-2 text-sm">
                       <AlertCircle className="h-5 w-5" /> Certificate not found or revoked
                     </p>
                   )}
@@ -206,34 +270,6 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
         </Dialog>
       </div>
     </DashboardLayout>
-  )
-}
-
-function CertificateCard({ certificate, onShare, onCopy }: { certificate: Certificate; onShare: (cert: Certificate) => void; onCopy: (text: string) => Promise<void> }) {
-  return (
-    <Card className="h-full p-6 flex flex-col">
-      <div className="flex items-center justify-between mb-4">
-        <Award className="h-10 w-10 text-warning-500" />
-        <Badge variant={certificate.is_revoked ? 'error' : 'success'}>{certificate.is_revoked ? 'Revoked' : 'Valid'}</Badge>
-      </div>
-      <h3 className="font-semibold text-text-primary mb-1">{certificate.course_title}</h3>
-      <p className="text-sm text-text-muted mb-2">Issued: {formatDate(certificate.issued_at)}</p>
-      <p className="text-sm text-text-muted mb-4">Score: {certificate.final_score}%</p>
-      <p className="text-xs text-text-muted mb-4 font-mono">{certificate.certificate_id}</p>
-      <div className="mt-auto flex gap-2">
-        <Button variant="outline" size="sm" className="flex-1" onClick={() => onShare(certificate)}>
-          <Share2 className="h-4 w-4 mr-1" /> Share
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => onCopy(certificate.verification_url)}>
-          <Copy className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="sm" asChild>
-          <a href={certificate.verification_url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="h-4 w-4" />
-          </a>
-        </Button>
-      </div>
-    </Card>
   )
 }
 
