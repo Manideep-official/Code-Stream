@@ -39,6 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Only attempt to fetch current user profile if session tokens or user exist
       if (accessToken || refreshToken || hasStoredUser) {
         const response = await api.getCurrentUser()
+        const refreshedAccess = await getAccessToken()
+        if (refreshedAccess) {
+          setAccessToken(refreshedAccess)
+        }
         if (response?.data) {
           setUser(response.data)
         } else if (response?.id) {
@@ -58,29 +62,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initializeAuth()
   }, [])
 
-  // Listen for auth changes from other tabs
+  // Listen for cross-tab logout via localStorage refresh token key
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'codestream-auth') {
-        if (e.newValue) {
-          try {
-            const parsed = JSON.parse(e.newValue)
-            if (parsed.state?.user) {
-              setUser(parsed.state.user)
-            }
-          } catch {}
-        } else {
-          // Logged out in another tab
-          setUser(null)
-          setAccessToken(null)
-          useAuthStore.getState().logout()
-          if (
-            typeof window !== 'undefined' &&
-            !window.location.pathname.startsWith('/login') &&
-            !window.location.pathname.startsWith('/register')
-          ) {
-            window.location.href = '/login'
-          }
+      if (e.key === 'codestream_refresh_token' && !e.newValue) {
+        setUser(null)
+        setAccessToken(null)
+        useAuthStore.getState().logout()
+        if (
+          typeof window !== 'undefined' &&
+          !window.location.pathname.startsWith('/login') &&
+          !window.location.pathname.startsWith('/register')
+        ) {
+          window.location.href = '/login'
         }
       }
     }

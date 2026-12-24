@@ -1,20 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
+import { safeRedirectPath } from '../../lib/utils'
 import toast from 'react-hot-toast'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { Github, Chrome } from '../../components/ui/Icons'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
-  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
+  const stateCallback = (location.state as { callbackUrl?: string } | null)?.callbackUrl
+  const callbackUrl = safeRedirectPath(searchParams.get('callbackUrl') || stateCallback, '/dashboard')
   const { login } = useAuthStore()
 
   const [email, setEmail] = useState('')
@@ -40,7 +43,7 @@ export function LoginPage() {
 
     setIsLoading(true)
     try {
-      const response = await api.login(email, password)
+      const response = await api.login(email.trim().toLowerCase(), password)
       const userData = response.data?.user || response.user
       const token = response.data?.access || response.access
       if (userData && token) {
@@ -72,8 +75,8 @@ export function LoginPage() {
   }
 
   const handleSocialLogin = (provider: 'github' | 'google') => {
-    // Redirect to backend OAuth endpoint
-    window.location.href = `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/auth/social/${provider}/?next=${callbackUrl}`
+    // Redirect to backend OAuth endpoint with sanitized internal next path
+    window.location.href = `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}/auth/social/${provider}/?next=${encodeURIComponent(callbackUrl)}`
   }
 
   return (

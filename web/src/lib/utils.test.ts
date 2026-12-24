@@ -14,6 +14,7 @@ import {
   parseQueryString,
   buildQueryString,
   isValidUrl,
+  safeRedirectPath,
 } from '../lib/utils'
 
 describe('Utility Functions', () => {
@@ -67,7 +68,7 @@ describe('Utility Functions', () => {
       expect(calculateProgress(0, 10)).toBe(0)
       expect(calculateProgress(5, 10)).toBe(50)
       expect(calculateProgress(10, 10)).toBe(100)
-      expect(calculateProgress(11, 10)).toBe(100) // capped at 100
+      expect(calculateProgress(11, 10)).toBe(100)
       expect(calculateProgress(0, 0)).toBe(0)
     })
   })
@@ -105,7 +106,7 @@ describe('Utility Functions', () => {
     it('parses query string to object', () => {
       expect(parseQueryString('a=1&b=2')).toEqual({ a: '1', b: '2' })
       expect(parseQueryString('')).toEqual({})
-      expect(parseQueryString('a=1&a=2')).toEqual({ a: '2' }) // last value wins
+      expect(parseQueryString('a=1&a=2')).toEqual({ a: '2' })
     })
   })
 
@@ -140,15 +141,15 @@ describe('Utility Functions', () => {
     it('delays function execution', async () => {
       const fn = vi.fn()
       const debounced = debounce(fn, 100)
-      
+
       debounced()
       debounced()
       debounced()
-      
+
       expect(fn).not.toHaveBeenCalled()
-      
-      await new Promise(resolve => setTimeout(resolve, 150))
-      
+
+      await new Promise((resolve) => setTimeout(resolve, 150))
+
       expect(fn).toHaveBeenCalledTimes(1)
     })
   })
@@ -157,17 +158,29 @@ describe('Utility Functions', () => {
     it('limits function execution rate', async () => {
       const fn = vi.fn()
       const throttled = throttle(fn, 100)
-      
+
       throttled()
       throttled()
       throttled()
-      
+
       expect(fn).toHaveBeenCalledTimes(1)
-      
-      await new Promise(resolve => setTimeout(resolve, 150))
-      
+
+      await new Promise((resolve) => setTimeout(resolve, 150))
+
       throttled()
       expect(fn).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('safeRedirectPath', () => {
+    it('allows only safe internal paths and rejects open redirects', () => {
+      expect(safeRedirectPath('/courses/python')).toBe('/courses/python')
+      expect(safeRedirectPath('/pricing?tab=annual')).toBe('/pricing?tab=annual')
+      expect(safeRedirectPath('https://evil.com')).toBe('/dashboard')
+      expect(safeRedirectPath('//evil.com')).toBe('/dashboard')
+      expect(safeRedirectPath('/\\evil.com')).toBe('/dashboard')
+      expect(safeRedirectPath('')).toBe('/dashboard')
+      expect(safeRedirectPath(null, '/courses')).toBe('/courses')
     })
   })
 })

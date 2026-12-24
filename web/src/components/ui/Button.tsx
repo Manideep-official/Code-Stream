@@ -40,7 +40,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       secondary:
         'bg-bg-tertiary text-text-primary hover:bg-bg-hover border border-border-primary active:scale-[0.98]',
       outline:
-        'border-2 border-navy-900 dark:border-teal-300 text-navy-900 dark:text-teal-300 bg-transparent hover:bg-navy-900 dark:hover:bg-teal-300 hover:text-white dark:hover:text-navy-950 active:scale-[0.98]',
+        'border-2 border-navy-900 text-navy-900 bg-transparent hover:bg-navy-900 hover:text-white active:scale-[0.98]',
       ghost:
         'text-text-secondary hover:text-primary-500 hover:bg-bg-hover active:scale-[0.98]',
       destructive:

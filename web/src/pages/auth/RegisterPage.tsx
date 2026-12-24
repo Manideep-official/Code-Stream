@@ -144,15 +144,33 @@ export function RegisterPage() {
         navigate('/dashboard', { replace: true })
       } else {
         const details = response.error?.details
-        if (details?.email) setErrors((prev) => ({ ...prev, email: details.email[0] }))
-        if (details?.phone) setErrors((prev) => ({ ...prev, phone: details.phone[0] }))
+        if (details) {
+          setErrors((prev) => ({
+            ...prev,
+            ...(details.email ? { email: details.email[0] } : {}),
+            ...(details.phone ? { phone: details.phone[0] } : {}),
+            ...(details.first_name ? { firstName: details.first_name[0] } : {}),
+            ...(details.last_name ? { lastName: details.last_name[0] } : {}),
+            ...(details.password ? { password: details.password[0] } : {}),
+            ...(details.password_confirm ? { confirmPassword: details.password_confirm[0] } : {}),
+          }))
+        }
         toast.error(response.error?.message || 'Registration failed')
       }
     } catch (error: unknown) {
       const err = error as { response?: { data?: { error?: { message?: string; details?: Record<string, string[]> } } } }
       const details = err.response?.data?.error?.details
-      if (details?.email) setErrors((prev) => ({ ...prev, email: details.email[0] }))
-      if (details?.phone) setErrors((prev) => ({ ...prev, phone: details.phone[0] }))
+      if (details) {
+        setErrors((prev) => ({
+          ...prev,
+          ...(details.email ? { email: details.email[0] } : {}),
+          ...(details.phone ? { phone: details.phone[0] } : {}),
+          ...(details.first_name ? { firstName: details.first_name[0] } : {}),
+          ...(details.last_name ? { lastName: details.last_name[0] } : {}),
+          ...(details.password ? { password: details.password[0] } : {}),
+          ...(details.password_confirm ? { confirmPassword: details.password_confirm[0] } : {}),
+        }))
+      }
       toast.error(err.response?.data?.error?.message || 'Registration failed. Please try again.')
     } finally {
       setIsLoading(false)

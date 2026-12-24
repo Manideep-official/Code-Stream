@@ -38,7 +38,7 @@ export function LocalOutboxPage() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 max-w-5xl space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-primary pb-5">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 dark:text-teal-300 font-semibold mb-1">
+            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
               Local Development Utility
             </p>
             <h1 className="font-display text-3xl font-bold text-text-primary">Local Email Outbox</h1>

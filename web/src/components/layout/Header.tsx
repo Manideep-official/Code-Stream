@@ -15,6 +15,8 @@ import {
   DropdownMenuLabel,
 } from '../ui/DropdownMenu'
 import { useAuthStore } from '../../store'
+import { api } from '../../services/api'
+import { getRefreshToken } from '../../utils/authStorage'
 import {
   LayoutDashboard,
   BookOpen,
@@ -49,6 +51,16 @@ export function Header() {
   }, [])
 
   const handleLogout = async () => {
+    try {
+      const refresh = await getRefreshToken()
+      if (refresh) {
+        await api.logout(refresh)
+      } else {
+        await api.releaseStreamSlot()
+      }
+    } catch {
+      // Always clear local session even if backend token is already expired
+    }
     await logout()
     window.location.href = '/login'
   }

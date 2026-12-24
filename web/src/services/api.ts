@@ -186,12 +186,30 @@ class ApiClient {
 
   async changePassword(data: { old_password: string; new_password: string; new_password_confirm: string }) {
     const response = await this.client.post('/auth/change_password/', data)
-    return response.data
+    const resData = response.data
+    const tokenData = resData?.data || resData
+    if (tokenData?.access) {
+      await saveTokens(tokenData.access, tokenData.refresh)
+    }
+    return resData
   }
 
   async completeSocialLogin(data: { provider: string; code: string; state?: string }) {
     const response = await this.client.post('/auth/social/complete/', data)
-    return response.data
+    const resData = response.data
+    const tokenData = resData?.data || resData
+    if (tokenData?.access) {
+      await saveTokens(tokenData.access, tokenData.refresh)
+    }
+    return resData
+  }
+
+  async releaseStreamSlot() {
+    try {
+      await this.client.post('/media/stream/release/')
+    } catch {
+      // Ignore cleanup failures during logout/unload
+    }
   }
 
   // Subscription endpoints

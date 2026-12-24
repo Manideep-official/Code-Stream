@@ -46,6 +46,7 @@ export function CourseCatalogPage() {
   }
 
   useEffect(() => {
+    setPage(1)
     updateFilters()
   }, [search, selectedLanguage, selectedLevel])
 

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
+import { safeRedirectPath } from '../../lib/utils'
 import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -14,11 +15,15 @@ export function OAuthCallbackPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { login } = useAuthStore()
+  const handledRef = useRef(false)
 
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
+    if (handledRef.current) return
+    handledRef.current = true
+
     const handleCallback = async () => {
       const code = searchParams.get('code')
       const error = searchParams.get('error')
@@ -39,21 +44,21 @@ export function OAuthCallbackPage() {
       }
 
       try {
-        // Exchange code for tokens via backend
-        const response = await api.post('/auth/social/complete/', {
+        // Exchange code for tokens via backend (persists both access & refresh tokens)
+        const response = await api.completeSocialLogin({
           provider: searchParams.get('provider') || 'github',
           code,
-          state,
+          state: state || undefined,
         })
 
         if (response.success && response.data) {
           login(response.data.user, response.data.access)
           setStatus('success')
           toast.success(`Welcome${response.data.user.first_name ? `, ${response.data.user.first_name}` : ''}!`)
-          
-          // Redirect after short delay
+
+          // Redirect safely after short delay
           setTimeout(() => {
-            const redirectTo = searchParams.get('next') || '/dashboard'
+            const redirectTo = safeRedirectPath(searchParams.get('next'), '/dashboard')
             navigate(redirectTo, { replace: true })
           }, 1500)
         } else {

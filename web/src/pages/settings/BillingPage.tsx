@@ -130,7 +130,7 @@ export function BillingPage() {
     <DashboardLayout>
       <div className="max-w-5xl space-y-8">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-primary-600 dark:text-teal-300 font-semibold mb-1">
+          <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
             Membership
           </p>
           <h1 className="font-display text-3xl font-bold text-text-primary">Billing & Invoices</h1>
@@ -141,8 +141,8 @@ export function BillingPage() {
         <Card className="p-6">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-teal-100 dark:bg-primary-500/20 flex items-center justify-center shrink-0">
-                <CreditCard className="h-7 w-7 text-primary-600 dark:text-teal-300" />
+              <div className="w-14 h-14 rounded-2xl bg-teal-100 flex items-center justify-center shrink-0">
+                <CreditCard className="h-7 w-7 text-primary-600" />
               </div>
               <div>
                 {subscription ? (
@@ -157,7 +157,7 @@ export function BillingPage() {
                     </div>
                     <p className="text-sm text-text-secondary">
                       {subscription.cancel_at_period_end ? (
-                        <span className="inline-flex items-center gap-1.5 text-warning-600 dark:text-warning-400 font-medium">
+                        <span className="inline-flex items-center gap-1.5 text-warning-600 font-medium">
                           <AlertCircle className="h-4 w-4" />
                           Cancels at period end — access active until {formatDate(subscription.current_period_end)}
                         </span>

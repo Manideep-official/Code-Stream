@@ -34,7 +34,7 @@ export function QuizHistoryPage() {
     <DashboardLayout>
       <div className="space-y-8">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-primary-600 dark:text-teal-300 font-semibold mb-1">
+          <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
             Assessments
           </p>
           <h1 className="font-display text-3xl font-bold text-text-primary">Quiz History</h1>
@@ -53,7 +53,7 @@ export function QuizHistoryPage() {
           </Card>
           <Card className="p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Average Score</p>
-            <p className="font-display text-3xl font-bold text-primary-600 dark:text-teal-300 mt-1">{avgScore}%</p>
+            <p className="font-display text-3xl font-bold text-primary-600 mt-1">{avgScore}%</p>
           </Card>
         </div>
 

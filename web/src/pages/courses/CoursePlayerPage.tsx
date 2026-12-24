@@ -67,8 +67,10 @@ export function CoursePlayerPage() {
   const queryClient = useQueryClient()
   const initialLessonId = searchParams.get('lesson') ? parseInt(searchParams.get('lesson')!, 10) : null
 
-  const { hasActiveSubscription } = useAuthStore()
+  const { user, hasActiveSubscription } = useAuthStore()
   const canAccessPaid = hasActiveSubscription
+  const defaultPlaybackSpeed = user?.preferences?.playback?.speed || 1
+  const autoplayEnabled = user?.preferences?.playback?.autoplay ?? true
 
   const {
     currentTime,
@@ -86,7 +88,6 @@ export function CoursePlayerPage() {
     completedLessons,
     markLessonComplete,
     setCurrentLesson: setSidebarLesson,
-    expandedModules,
     toggleModule,
   } = useCoursePlayerStore()
 
@@ -108,12 +109,19 @@ export function CoursePlayerPage() {
   const videoContainerRef = useRef<HTMLDivElement>(null)
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastHeartbeatTime = useRef(0)
+  const quizStartTimeRef = useRef<number>(0)
+  const loadLessonRef = useRef<((lesson: Lesson) => void) | null>(null)
 
-  // Fetch course and curriculum
+  // Fetch course and curriculum (reset state cleanly when switching courses)
   useEffect(() => {
     const fetchCourseData = async () => {
       if (!slug) return
       setLoading(true)
+      setCurrentLessonState(null)
+      setStreamError(null)
+      setQuizData(null)
+      setQuizAnswers({})
+      setQuizResult(null)
       try {
         const [courseRes, curriculumRes] = await Promise.all([
           api.getCourse(slug),
@@ -124,7 +132,7 @@ export function CoursePlayerPage() {
         setCourse(resolvedCourse)
         setModules(resolvedModules)
 
-        if (resolvedModules.length > 0 && expandedModules.size === 0) {
+        if (resolvedModules.length > 0) {
           resolvedModules.forEach((m: any) => toggleModule(m.id))
         }
       } catch {
@@ -202,11 +210,29 @@ export function CoursePlayerPage() {
       })
 
       playerRef.current = player
+      player.ready(() => {
+        const innerVideo = player.el()?.querySelector('video')
+        if (innerVideo) {
+          innerVideo.setAttribute('controlsList', 'nodownload')
+          innerVideo.addEventListener('contextmenu', (e) => e.preventDefault())
+        }
+        if (defaultPlaybackSpeed && defaultPlaybackSpeed !== 1) {
+          player.playbackRate(defaultPlaybackSpeed)
+        }
+      })
       player.on('loadedmetadata', () => setDuration(player.duration() || 0))
       player.on('timeupdate', () => setCurrentTime(player.currentTime() || 0))
       player.on('play', () => setPlaying(true))
       player.on('pause', () => setPlaying(false))
-      player.on('ended', () => handleLessonEnded(lessonId))
+      player.on('ended', () => {
+        handleLessonEnded(lessonId)
+        if (autoplayEnabled) {
+          const next = getNextLesson(modules, lessonId)
+          if (next && (next.is_accessible ?? (next.is_preview || canAccessPaid))) {
+            loadLessonRef.current?.(next)
+          }
+        }
+      })
       player.on('ratechange', () => setPlaybackRate(player.playbackRate() || 1))
       player.on('volumechange', () => setVolume(player.volume() || 1))
       player.on('fullscreenchange', () => setFullscreen(!!player.isFullscreen()))
@@ -219,7 +245,7 @@ export function CoursePlayerPage() {
 
       startHeartbeat(lessonId)
     },
-    [setDuration, setCurrentTime, setPlaying, setPlaybackRate, setVolume, setFullscreen, setPiP, handleLessonEnded, startHeartbeat]
+    [setDuration, setCurrentTime, setPlaying, setPlaybackRate, setVolume, setFullscreen, setPiP, handleLessonEnded, startHeartbeat, defaultPlaybackSpeed, autoplayEnabled, modules, canAccessPaid]
   )
 
   const loadLesson = useCallback(
@@ -260,6 +286,10 @@ export function CoursePlayerPage() {
     [canAccessPaid, setCurrentLesson, setSidebarLesson, setSearchParams, initializePlayer]
   )
 
+  useEffect(() => {
+    loadLessonRef.current = loadLesson
+  }, [loadLesson])
+
   // Initial lesson selection once curriculum loads
   useEffect(() => {
     if (!modules.length || loading || currentLesson) return
@@ -292,6 +322,7 @@ export function CoursePlayerPage() {
         playerRef.current.dispose()
         playerRef.current = null
       }
+      api.releaseStreamSlot()
     }
   }, [])
 
@@ -321,6 +352,7 @@ export function CoursePlayerPage() {
     try {
       const res = await api.startQuizAttempt(currentLesson.quiz_id)
       if (res.success && res.data?.quiz) {
+        quizStartTimeRef.current = Date.now()
         setQuizData(res.data.quiz)
       } else {
         toast.error(res.error?.message || 'Unable to start quiz')
@@ -336,9 +368,14 @@ export function CoursePlayerPage() {
     if (!currentLesson?.quiz_id) return
     setQuizLoading(true)
     try {
-      const res = await api.submitQuizAttempt(currentLesson.quiz_id, quizAnswers, 60)
+      const elapsedSeconds = quizStartTimeRef.current
+        ? Math.max(1, Math.round((Date.now() - quizStartTimeRef.current) / 1000))
+        : 0
+      const res = await api.submitQuizAttempt(currentLesson.quiz_id, quizAnswers, elapsedSeconds)
       if (res.success) {
         setQuizResult(res.data)
+        queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+        queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
         if (res.data.passed) {
           toast.success(`Quiz passed with ${res.data.score}%!`)
         } else {

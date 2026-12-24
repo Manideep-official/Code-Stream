@@ -72,7 +72,7 @@ export function CourseDetailPage() {
 
   const handleEnroll = async () => {
     if (!isAuthenticated) {
-      navigate('/login', { state: { callbackUrl: `/courses/${slug}` } })
+      navigate(`/login?callbackUrl=${encodeURIComponent(`/courses/${slug}`)}`)
       return
     }
 

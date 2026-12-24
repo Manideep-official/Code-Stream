@@ -14,7 +14,7 @@ import { User, Mail, Phone, Lock, Bell, Palette, Save, ShieldCheck, KeyRound } f
 import toast from 'react-hot-toast'
 
 export function SettingsPage() {
-  const { user, hasActiveSubscription, updatePreferences, logout } = useAuthStore()
+  const { user, hasActiveSubscription, updatePreferences, setAccessToken, logout } = useAuthStore()
   const [saving, setSaving] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
@@ -90,6 +90,9 @@ export function SettingsPage() {
         new_password_confirm: passwordData.confirm_password,
       })
       if (response.success) {
+        if (response.data?.access) {
+          setAccessToken(response.data.access)
+        }
         toast.success('Password changed successfully')
         setPasswordData({ current_password: '', new_password: '', confirm_password: '' })
       } else {

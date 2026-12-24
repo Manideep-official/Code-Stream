@@ -158,3 +158,12 @@ export function getVideoIdFromUrl(url: string): string | null {
   }
   return null
 }
+
+export function safeRedirectPath(path: string | null | undefined, fallback = '/dashboard'): string {
+  if (!path || typeof path !== 'string') return fallback
+  const trimmed = path.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback
+  }
+  return trimmed
+}

@@ -202,7 +202,7 @@ export function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: EDITORIAL_EASE }}
               >
-                <span className="inline-flex items-center gap-2 bg-teal-200/90 dark:bg-primary-500/20 text-teal-800 dark:text-teal-300 border border-teal-300/60 dark:border-teal-400/30 rounded-full px-4 py-1.5 text-xs font-bold tracking-wider uppercase">
+                <span className="inline-flex items-center gap-2 bg-teal-200/90 text-teal-800 border border-teal-300/60 rounded-full px-4 py-1.5 text-xs font-bold tracking-wider uppercase">
                   <StatusPulse label="All-Access OTT Engineering Platform" />
                 </span>
               </motion.div>
@@ -364,7 +364,7 @@ export function HomePage() {
             ].map((item) => (
               <div key={item.label} className="md:border-r last:border-r-0 border-border-primary md:pr-6">
                 <p className="font-display text-2xl sm:text-3xl font-bold text-text-primary">{item.value}</p>
-                <p className="text-sm font-semibold text-primary-600 dark:text-teal-300 mt-0.5">{item.label}</p>
+                <p className="text-sm font-semibold text-primary-600 mt-0.5">{item.label}</p>
                 <p className="text-xs text-text-muted">{item.sub}</p>
               </div>
             ))}
@@ -378,7 +378,7 @@ export function HomePage() {
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <Reveal className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-teal-300 mb-2">
+                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
                   Live Library
                 </p>
                 <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">
@@ -405,7 +405,7 @@ export function HomePage() {
                           <Badge variant="primary">{course.language}</Badge>
                           <Badge variant="outline" className="capitalize">{course.level}</Badge>
                         </div>
-                        <h3 className="font-display text-xl font-bold text-text-primary group-hover:text-primary-600 dark:group-hover:text-teal-300 transition-colors mb-2.5">
+                        <h3 className="font-display text-xl font-bold text-text-primary group-hover:text-primary-600 transition-colors mb-2.5">
                           {course.title}
                         </h3>
                         <p className="text-sm text-text-muted mb-6 flex-1 line-clamp-2 leading-relaxed">
@@ -435,7 +435,7 @@ export function HomePage() {
       <section className="py-16 lg:py-20 bg-bg-secondary border-y border-border-primary">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-12">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-teal-300 mb-2">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
               Disciplines
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
@@ -455,14 +455,14 @@ export function HomePage() {
                     className="card p-6 text-left block h-full group"
                   >
                     <div className="flex items-center justify-between mb-5">
-                      <div className="w-12 h-12 rounded-2xl bg-teal-100 dark:bg-primary-500/20 text-primary-600 dark:text-teal-300 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-2xl bg-teal-100 text-primary-600 flex items-center justify-center">
                         <category.icon className="h-6 w-6" />
                       </div>
                       <span className="font-mono text-xs font-bold text-text-muted border border-border-primary rounded-md px-2 py-0.5">
                         {category.code}
                       </span>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-text-primary group-hover:text-primary-600 dark:group-hover:text-teal-300 transition-colors mb-1">
+                    <h3 className="font-display text-lg font-bold text-text-primary group-hover:text-primary-600 transition-colors mb-1">
                       {category.name}
                     </h3>
                     <p className="text-sm text-text-muted leading-relaxed">{category.description}</p>
@@ -478,7 +478,7 @@ export function HomePage() {
       <section className="py-16 lg:py-22 bg-bg-primary" id="benefits">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-teal-300 mb-2">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
               Platform Architecture
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
@@ -493,7 +493,7 @@ export function HomePage() {
             {features.map((feature, index) => (
               <StaggerItem key={index} className={feature.span}>
                 <Card className="h-full p-7 hover:border-primary-400">
-                  <div className="w-12 h-12 rounded-2xl bg-teal-100 dark:bg-primary-500/20 text-primary-600 dark:text-teal-300 flex items-center justify-center mb-5">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-100 text-primary-600 flex items-center justify-center mb-5">
                     <feature.icon className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h3 className="font-display text-xl font-bold text-text-primary mb-2">{feature.title}</h3>
@@ -509,7 +509,7 @@ export function HomePage() {
       <section className="py-16 lg:py-20 bg-bg-secondary border-y border-border-primary" id="how-it-works">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-teal-300 mb-2">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
               Workflow
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
@@ -521,7 +521,7 @@ export function HomePage() {
             {howItWorksSteps.map((item) => (
               <StaggerItem key={item.step}>
                 <div className="p-7 rounded-2xl bg-bg-card border border-border-primary h-full">
-                  <span className="font-mono text-sm font-bold text-primary-600 dark:text-teal-300 inline-block px-3 py-1 rounded-full bg-teal-100 dark:bg-primary-500/20 mb-5">
+                  <span className="font-mono text-sm font-bold text-primary-600 inline-block px-3 py-1 rounded-full bg-teal-100 mb-5">
                     STEP {item.step}
                   </span>
                   <h3 className="font-display text-xl font-bold text-text-primary mb-2">{item.title}</h3>
@@ -537,7 +537,7 @@ export function HomePage() {
       <section className="py-16 lg:py-22 bg-bg-primary">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-teal-300 mb-2">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
               Membership
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
@@ -631,7 +631,7 @@ export function HomePage() {
               <StaggerItem key={index}>
                 <Card className="h-full p-6">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-11 h-11 rounded-full bg-teal-100 dark:bg-primary-500/20 text-teal-800 dark:text-teal-300 flex items-center justify-center font-display font-bold">
+                    <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-display font-bold">
                       {t.avatar}
                     </div>
                     <div>

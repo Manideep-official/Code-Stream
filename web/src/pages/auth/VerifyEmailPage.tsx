@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -11,6 +11,7 @@ import { Mail, CheckCircle, Clock, RefreshCw } from 'lucide-react'
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
+  const verifiedRef = useRef<string | null>(null)
 
   const [isLoading, setIsLoading] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -18,7 +19,8 @@ export function VerifyEmailPage() {
   const [resending, setResending] = useState(false)
 
   useEffect(() => {
-    if (token) {
+    if (token && verifiedRef.current !== token) {
+      verifiedRef.current = token
       verifyEmail(token)
     }
   }, [token])

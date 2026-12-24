@@ -88,8 +88,8 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
           <div className="w-full max-w-2xl space-y-6">
             <Card className="p-8 no-print">
               <div className="text-center mb-6">
-                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-100 dark:bg-primary-500/20 flex items-center justify-center">
-                  <Trophy className="h-8 w-8 text-primary-600 dark:text-teal-300" />
+                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-100 flex items-center justify-center">
+                  <Trophy className="h-8 w-8 text-primary-600" />
                 </div>
                 <h1 className="font-display text-3xl font-bold text-text-primary mb-2">Verify Certificate</h1>
                 <p className="text-sm text-text-muted">Enter a CodeStream certificate ID to verify authenticity or download the official PDF.</p>
@@ -108,8 +108,8 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
                 </Button>
               </div>
               {verifyResult && !verifyResult.valid && (
-                <div className="mt-4 p-4 rounded-xl bg-error-50 dark:bg-error-500/10 border border-error-500/30">
-                  <p className="text-error-600 dark:text-error-400 font-medium flex items-center gap-2 text-sm">
+                <div className="mt-4 p-4 rounded-xl bg-error-50 border border-error-500/30">
+                  <p className="text-error-600 font-medium flex items-center gap-2 text-sm">
                     <AlertCircle className="h-5 w-5" /> Certificate not found or revoked.
                   </p>
                 </div>
@@ -117,7 +117,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
             </Card>
 
             {verifyResult?.valid && verifyResult.data && (
-              <Card className="p-8 sm:p-10 print-certificate border-2 border-navy-900 dark:border-primary-500 text-center space-y-5 relative overflow-hidden">
+              <Card className="p-8 sm:p-10 print-certificate border-2 border-navy-900 text-center space-y-5 relative overflow-hidden">
                 <div className="absolute top-0 left-0 right-0 h-2 bg-primary-500" />
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-success-100 text-success-700 text-xs font-bold">
                   <CheckCircle className="h-4 w-4" /> VERIFIED CODESTREAM CREDENTIAL
@@ -127,7 +127,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
                   {verifyResult.data.user_name}
                 </h2>
                 <p className="text-text-secondary">has successfully completed</p>
-                <h3 className="font-display text-2xl font-bold text-primary-600 dark:text-teal-300">
+                <h3 className="font-display text-2xl font-bold text-primary-600">
                   {verifyResult.data.course_title}
                 </h3>
                 <div className="flex flex-wrap justify-center gap-6 pt-4 border-t border-border-primary text-sm">
@@ -141,7 +141,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
                   </div>
                   <div>
                     <p className="text-xs uppercase text-text-muted">Certificate ID</p>
-                    <p className="font-mono font-bold text-primary-600 dark:text-teal-300">{verifyResult.data.certificate_id}</p>
+                    <p className="font-mono font-bold text-primary-600">{verifyResult.data.certificate_id}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-3 pt-4 no-print">
@@ -169,7 +169,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
       <div className="space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 dark:text-teal-300 font-semibold mb-1">
+            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
               Credentials
             </p>
             <h1 className="font-display text-3xl font-bold text-text-primary">My Certificates</h1>
@@ -196,15 +196,15 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
             {certificates.map((cert: Certificate) => (
               <Card key={cert.id} className="h-full p-6 flex flex-col">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-2xl bg-warning-100 dark:bg-warning-500/20 flex items-center justify-center">
-                    <Award className="h-6 w-6 text-warning-600 dark:text-warning-400" />
+                  <div className="w-12 h-12 rounded-2xl bg-warning-100 flex items-center justify-center">
+                    <Award className="h-6 w-6 text-warning-600" />
                   </div>
                   <Badge variant={cert.is_revoked ? 'error' : 'success'}>{cert.is_revoked ? 'Revoked' : 'Verified'}</Badge>
                 </div>
                 <h3 className="font-display font-bold text-lg text-text-primary mb-1">{cert.course_title}</h3>
                 <p className="text-sm text-text-muted mb-1">Issued: {formatDate(cert.issued_at)}</p>
                 <p className="text-sm text-text-secondary mb-3">Final Score: <span className="font-mono font-bold">{cert.final_score}%</span></p>
-                <p className="text-xs font-mono text-primary-600 dark:text-teal-300 bg-bg-secondary px-2.5 py-1.5 rounded-lg mb-4 truncate">
+                <p className="text-xs font-mono text-primary-600 bg-bg-secondary px-2.5 py-1.5 rounded-lg mb-4 truncate">
                   {cert.certificate_id}
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2">
@@ -251,7 +251,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
                 <div className={cn('p-4 rounded-xl', verifyResult.valid ? 'bg-success-500/10 border border-success-500/30' : 'bg-error-500/10 border border-error-500/30')}>
                   {verifyResult.valid ? (
                     <div className="space-y-1.5 text-sm">
-                      <p className="font-bold text-success-600 dark:text-success-400 flex items-center gap-2">
+                      <p className="font-bold text-success-600 flex items-center gap-2">
                         <CheckCircle className="h-5 w-5" /> Certificate is valid
                       </p>
                       <p className="text-text-primary font-semibold">{verifyResult.data?.course_title}</p>
