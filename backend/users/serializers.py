@@ -87,10 +87,18 @@ class RegisterSerializer(serializers.ModelSerializer):
         style={'input_type': 'password'},
         help_text=_('Confirm password')
     )
+    email_verification_token = serializers.CharField(
+        write_only=True,
+        required=True,
+        help_text=_('Single-use token obtained by verifying the signup email OTP'),
+    )
 
     class Meta:
         model = User
-        fields = ['email', 'password', 'password_confirm', 'first_name', 'last_name', 'phone']
+        fields = [
+            'email', 'password', 'password_confirm',
+            'first_name', 'last_name', 'phone', 'email_verification_token',
+        ]
 
     def validate_email(self, value):
         normalized = value.strip().lower()
@@ -106,10 +114,21 @@ class RegisterSerializer(serializers.ModelSerializer):
         return cleaned
 
     def validate(self, attrs):
+        from django.core.cache import cache
+
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({'password_confirm': _('Passwords do not match')})
+
+        email = attrs.get('email', '').strip().lower()
+        verification_token = (attrs.get('email_verification_token') or '').strip()
+        cached_email = cache.get(f"signup_verified:{verification_token}") if verification_token else None
+        if not cached_email or cached_email != email:
+            raise serializers.ValidationError({
+                'email_verification_token': _('Please verify your email with the 6-digit OTP before creating your account.')
+            })
+
         candidate_user = User(
-            email=attrs.get('email', ''),
+            email=email,
             first_name=attrs.get('first_name', ''),
             last_name=attrs.get('last_name', ''),
         )
@@ -120,12 +139,17 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        from django.core.cache import cache
+
         validated_data.pop('password_confirm')
-        # Always force learner role with zero privileged flags
+        verification_token = validated_data.pop('email_verification_token')
+        # Always force learner role with zero privileged flags; email is already OTP-verified
         validated_data['role'] = User.Role.STUDENT
         validated_data['first_name'] = validated_data['first_name'].strip()
         validated_data['last_name'] = validated_data['last_name'].strip()
+        validated_data['is_email_verified'] = True
         user = User.objects.create_user(**validated_data)
+        cache.delete(f"signup_verified:{verification_token}")
         return user
 
 
@@ -191,3 +215,44 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError({'new_password': list(exc.messages)})
         return attrs
+
+
+OTP_PURPOSE_CHOICES = [
+    ('signup_verify', _('Signup Email Verification')),
+    ('verify_email', _('Verify Email')),
+    ('password_reset', _('Password Reset')),
+    ('login_otp', _('Login OTP')),
+]
+
+
+class FirebaseAuthSerializer(serializers.Serializer):
+    """Serializer for Firebase Google Sign-In ID token exchange."""
+
+    id_token = serializers.CharField(required=True, min_length=20)
+
+
+class OtpSendSerializer(serializers.Serializer):
+    """Serializer for requesting a 6-digit email OTP."""
+
+    email = serializers.EmailField(required=True)
+    purpose = serializers.ChoiceField(choices=OTP_PURPOSE_CHOICES, required=True)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+
+class OtpVerifySerializer(serializers.Serializer):
+    """Serializer for verifying a 6-digit email OTP."""
+
+    email = serializers.EmailField(required=True)
+    purpose = serializers.ChoiceField(choices=OTP_PURPOSE_CHOICES, required=True)
+    otp = serializers.CharField(required=True, min_length=6, max_length=6)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_otp(self, value):
+        cleaned = value.strip()
+        if not cleaned.isdigit() or len(cleaned) != 6:
+            raise serializers.ValidationError(_('Enter a valid 6-digit numeric code.'))
+        return cleaned

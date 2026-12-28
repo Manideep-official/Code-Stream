@@ -12,13 +12,10 @@ from .tasks import send_email_verification
 @receiver(post_save, sender=User)
 def user_created(sender, instance, created, **kwargs):
     """
-    Send welcome email and verification when user is created.
+    Post-creation hook for new users.
+
+    Note: Email verification uses 6-digit OTPs issued directly in AuthViewSet.register()
+    so we do not send a duplicate legacy link email here.
     """
     if created and not instance.is_email_verified:
-        # Send verification email asynchronously
-        send_email_verification.delay(instance.email)
-        
-        # In production, you might also:
-        # - Create Stripe customer
-        # - Send welcome email with onboarding info
-        # - Set up default preferences
+        return

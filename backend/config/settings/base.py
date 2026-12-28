@@ -37,11 +37,16 @@ env = environ.Env(
     BUNNY_STREAM_API_KEY=(str, ''),
     BUNNY_SIGNED_URL_EXPIRATION_MINUTES=(int, 120),
     FRONTEND_URL=(str, 'http://localhost:5173'),
-    EMAIL_HOST=(str, 'smtp.sendgrid.net'),
+    EMAIL_BACKEND=(str, 'django.core.mail.backends.smtp.EmailBackend'),
+    EMAIL_HOST=(str, 'smtp.resend.com'),
     EMAIL_PORT=(int, 587),
-    EMAIL_HOST_USER=(str, 'apikey'),
+    EMAIL_USE_TLS=(bool, True),
+    EMAIL_HOST_USER=(str, 'resend'),
     EMAIL_HOST_PASSWORD=(str, ''),
-    DEFAULT_FROM_EMAIL=(str, 'CodeStream <noreply@codestream.io>'),
+    DEFAULT_FROM_EMAIL=(str, 'MadhuTechSkill <onboarding@resend.dev>'),
+    FIREBASE_PROJECT_ID=(str, ''),
+    FIREBASE_CREDENTIALS_PATH=(str, ''),
+    FIREBASE_CREDENTIALS_JSON=(str, ''),
     SENTRY_DSN=(str, ''),
 )
 
@@ -298,14 +303,19 @@ FRONTEND_URL = env('FRONTEND_URL')
 # Signed URL Expiration (minutes)
 BUNNY_SIGNED_URL_EXPIRATION_MINUTES = env('BUNNY_SIGNED_URL_EXPIRATION_MINUTES')
 
-# Email
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# Email (Resend SMTP by default)
+EMAIL_BACKEND = env('EMAIL_BACKEND')
 EMAIL_HOST = env('EMAIL_HOST')
 EMAIL_PORT = env('EMAIL_PORT')
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = env('EMAIL_USE_TLS')
 EMAIL_HOST_USER = env('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL')
+
+# Firebase Authentication (Google Sign-In ID token verification)
+FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID')
+FIREBASE_CREDENTIALS_PATH = env('FIREBASE_CREDENTIALS_PATH')
+FIREBASE_CREDENTIALS_JSON = env('FIREBASE_CREDENTIALS_JSON')
 
 # DRF Spectacular
 SPECTACULAR_SETTINGS = {

@@ -46,21 +46,21 @@ export function AuthLayout({ children, className }: AuthLayoutProps) {
   return (
     <div
       className={cn(
-        'min-h-screen flex items-center justify-center hero-gradient editorial-grid px-4 py-12 relative overflow-hidden',
+        'min-h-screen flex items-center justify-center hero-gradient editorial-grid px-4 py-10 sm:py-14 relative overflow-x-hidden',
         className
       )}
     >
       <div
-        className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full opacity-25 blur-3xl"
+        className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full opacity-20 blur-3xl"
         style={{ background: '#08a89b' }}
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full opacity-20 blur-3xl"
+        className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full opacity-15 blur-3xl"
         style={{ background: '#102a43' }}
         aria-hidden="true"
       />
-      <div className="w-full max-w-md relative z-10">
+      <div className="w-full max-w-[490px] relative z-10">
         <PageTransition>{children}</PageTransition>
       </div>
     </div>

@@ -19,6 +19,17 @@ from .serializers import (
     EmailVerificationSerializer,
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
+    OtpSendSerializer,
+    OtpVerifySerializer,
+    FirebaseAuthSerializer,
+)
+from .otp import (
+    OTP_COOLDOWN_SECONDS,
+    check_send_rate_limit,
+    clear_otp,
+    issue_otp,
+    verify_otp as verify_cached_otp,
+    send_otp_email,
 )
 
 User = get_user_model()
@@ -68,9 +79,21 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    """Custom token refresh view with rotation tracking."""
+    """Custom token refresh view with rotation tracking and deleted-user safety."""
 
     throttle_scope = 'auth'
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except User.DoesNotExist:
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'token_not_valid',
+                    'message': _('Session is no longer valid. Please sign in again.'),
+                },
+            }, status=status.HTTP_401_UNAUTHORIZED)
 
 
 class AuthViewSet(viewsets.GenericViewSet):
@@ -88,7 +111,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def register(self, request):
-        """Register a new learner account with immutable initial details and mobile number."""
+        """Register a new learner account after email OTP cross-verification."""
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
@@ -97,7 +120,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
         return Response({
             'success': True,
-            'message': _('Registration successful. Please verify your email.'),
+            'message': _('Account created successfully!'),
             'data': {
                 'user': UserSerializer(user).data,
                 'access': str(refresh.access_token),
@@ -251,16 +274,205 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def resend_verification(self, request):
-        """Resend verification email."""
-        from .tasks import send_email_verification
-
-        email = request.data.get('email') or (request.user.email if request.user.is_authenticated else None)
+        """Resend verification email OTP (respects cooldown/rate limits)."""
+        email = (request.data.get('email') or (request.user.email if request.user.is_authenticated else '')).strip().lower()
         if email and User.objects.filter(email__iexact=email, is_active=True).exists():
-            send_email_verification.delay(email)
+            allowed, retry_after, reason = check_send_rate_limit(email, 'verify_email')
+            if not allowed:
+                return Response({
+                    'success': False,
+                    'error': {'code': 'rate_limited', 'message': reason, 'retry_after': retry_after},
+                }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            otp, ttl = issue_otp(email, 'verify_email')
+            send_otp_email(email, 'verify_email', otp, ttl)
 
         return Response({
             'success': True,
-            'message': _('If the email exists, a verification link has been sent'),
+            'message': _('If the account exists, a 6-digit verification code has been sent'),
+            'data': {'cooldown_seconds': OTP_COOLDOWN_SECONDS},
+        })
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
+    def otp_send(self, request):
+        """Send a 6-digit OTP via Resend SMTP for verify_email, password_reset, or login_otp."""
+        serializer = OtpSendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data['email']
+        purpose = serializer.validated_data['purpose']
+
+        allowed, retry_after, reason = check_send_rate_limit(email, purpose)
+        if not allowed:
+            return Response({
+                'success': False,
+                'error': {'code': 'rate_limited', 'message': reason, 'retry_after': retry_after},
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        if purpose == 'signup_verify':
+            if User.objects.filter(email__iexact=email).exists():
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'email_exists',
+                        'message': _('An account with this email already exists. Please sign in instead.'),
+                    },
+                }, status=status.HTTP_400_BAD_REQUEST)
+            otp, expires_in = issue_otp(email, purpose)
+            if not send_otp_email(email, purpose, otp, expires_in):
+                clear_otp(email, purpose)
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'email_send_failed',
+                        'message': _('Unable to send verification email right now. Please try again in a moment.'),
+                    },
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response({
+                'success': True,
+                'message': _('A 6-digit verification code has been sent to your email.'),
+                'data': {'expires_in': expires_in, 'cooldown_seconds': OTP_COOLDOWN_SECONDS},
+            })
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        expires_in = 300 if purpose == 'login_otp' else 600
+
+        if purpose == 'login_otp':
+            if not user:
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'account_not_found',
+                        'message': _('No account found with this email address. Please create an account first.'),
+                    },
+                }, status=status.HTTP_404_NOT_FOUND)
+            otp, expires_in = issue_otp(email, purpose)
+            if not send_otp_email(email, purpose, otp, expires_in):
+                clear_otp(email, purpose)
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'email_send_failed',
+                        'message': _('Unable to send sign-in code right now. Please try again in a moment.'),
+                    },
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response({
+                'success': True,
+                'message': _('A 6-digit sign-in code has been sent to your email.'),
+                'data': {'expires_in': expires_in, 'cooldown_seconds': OTP_COOLDOWN_SECONDS},
+            })
+
+        if user:
+            if purpose == 'verify_email' and user.is_email_verified:
+                return Response({
+                    'success': True,
+                    'message': _('Your email address is already verified.'),
+                    'data': {'already_verified': True, 'expires_in': expires_in, 'cooldown_seconds': OTP_COOLDOWN_SECONDS},
+                })
+            otp, expires_in = issue_otp(email, purpose)
+            send_otp_email(email, purpose, otp, expires_in)
+
+        # Keep password_reset / verify_email generic to avoid account enumeration
+        return Response({
+            'success': True,
+            'message': _('If an account exists for this email, a 6-digit code has been sent.'),
+            'data': {'expires_in': expires_in, 'cooldown_seconds': OTP_COOLDOWN_SECONDS},
+        })
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
+    def otp_verify(self, request):
+        """Verify a 6-digit email OTP and complete the requested auth action."""
+        import secrets
+        from django.core.cache import cache
+
+        serializer = OtpVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data['email']
+        purpose = serializer.validated_data['purpose']
+        candidate_otp = serializer.validated_data['otp']
+
+        is_valid, status_code, remaining = verify_cached_otp(email, purpose, candidate_otp)
+        if not is_valid:
+            if status_code == 'expired':
+                msg = _('This code has expired or was never requested. Please request a new code.')
+            elif status_code == 'max_attempts':
+                msg = _('Too many incorrect attempts. Please request a new code.')
+            else:
+                msg = _('Invalid code. %(count)d attempt(s) remaining.') % {'count': remaining}
+            return Response({
+                'success': False,
+                'error': {
+                    'code': status_code,
+                    'message': msg,
+                    'remaining_attempts': remaining,
+                },
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if purpose == 'signup_verify':
+            if User.objects.filter(email__iexact=email).exists():
+                return Response({
+                    'success': False,
+                    'error': {
+                        'code': 'email_exists',
+                        'message': _('An account with this email already exists. Please sign in instead.'),
+                    },
+                }, status=status.HTTP_400_BAD_REQUEST)
+            verification_token = secrets.token_urlsafe(32)
+            cache.set(f"signup_verified:{verification_token}", email, timeout=900)
+            return Response({
+                'success': True,
+                'message': _('Email verified! You can now finish creating your account.'),
+                'data': {
+                    'verified': True,
+                    'email_verification_token': verification_token,
+                    'expires_in': 900,
+                },
+            })
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if not user:
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_otp', 'message': _('Invalid or expired code.')},
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if purpose == 'verify_email':
+            user.is_email_verified = True
+            user.save(update_fields=['is_email_verified', 'updated_at'])
+            return Response({
+                'success': True,
+                'message': _('Email verified successfully!'),
+                'data': {'verified': True, 'user': UserSerializer(user).data},
+            })
+
+        if purpose == 'password_reset':
+            reset_token = secrets.token_urlsafe(32)
+            cache.set(f"password_reset_{reset_token}", user.email, timeout=600)
+            return Response({
+                'success': True,
+                'message': _('Code verified. You can now set a new password.'),
+                'data': {'reset_token': reset_token, 'expires_in': 600},
+            })
+
+        # purpose == 'login_otp'
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        ip = x_forwarded_for.split(',')[0].strip() if x_forwarded_for else request.META.get('REMOTE_ADDR')
+        user.last_login_ip = ip
+        if not user.is_email_verified:
+            user.is_email_verified = True
+            user.save(update_fields=['last_login_ip', 'is_email_verified', 'updated_at'])
+        else:
+            user.save(update_fields=['last_login_ip', 'updated_at'])
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'success': True,
+            'message': _('Signed in successfully!'),
+            'data': {
+                'user': UserSerializer(user).data,
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+            },
         })
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
@@ -336,6 +548,98 @@ class AuthViewSet(viewsets.GenericViewSet):
             'success': False,
             'error': {'code': 'oauth_not_configured', 'message': f'{provider.title()} OAuth is not configured in this environment.'}
         }, status=status.HTTP_501_NOT_IMPLEMENTED)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
+    def social_firebase(self, request):
+        """Verify a Firebase ID token (Google or Email/Password) and issue platform JWTs."""
+        from .firebase_auth import verify_firebase_id_token
+
+        serializer = FirebaseAuthSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        id_token = serializer.validated_data['id_token']
+
+        try:
+            claims = verify_firebase_id_token(id_token)
+        except RuntimeError as exc:
+            return Response({
+                'success': False,
+                'error': {'code': 'firebase_not_configured', 'message': str(exc)},
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except Exception:
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_token', 'message': _('Invalid or expired sign-in token.')},
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        email = (claims.get('email') or '').strip().lower()
+        email_verified = bool(claims.get('email_verified'))
+        provider = ((claims.get('firebase') or {}).get('sign_in_provider') or '').strip().lower()
+
+        if not email:
+            return Response({
+                'success': False,
+                'error': {'code': 'email_required', 'message': _('A valid email address is required.')},
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        existing_user = User.objects.filter(email__iexact=email).first()
+
+        # Google logins must have a verified email.
+        # Password logins are allowed if Firebase marks email_verified=True OR if the user
+        # already verified their email via our pre-registration Resend OTP.
+        if not email_verified:
+            if provider == 'password' and existing_user and existing_user.is_email_verified:
+                pass
+            else:
+                return Response({
+                    'success': False,
+                    'error': {'code': 'email_not_verified', 'message': _('A verified email address is required.')},
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        full_name = (claims.get('name') or '').strip()
+        parts = full_name.split(None, 1) if full_name else []
+        first_name = parts[0] if len(parts) >= 1 else email.split('@')[0]
+        last_name = parts[1] if len(parts) == 2 else ''
+
+        if existing_user:
+            user = existing_user
+            created = False
+        else:
+            user = User.objects.create_user(
+                email=email,
+                first_name=first_name[:150],
+                last_name=last_name[:150],
+                role=User.Role.STUDENT,
+                is_email_verified=True,
+            )
+            created = True
+
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
+        elif not user.is_active:
+            return Response({
+                'success': False,
+                'error': {'code': 'account_disabled', 'message': _('This account has been deactivated.')},
+            }, status=status.HTTP_403_FORBIDDEN)
+        elif email_verified and not user.is_email_verified:
+            user.is_email_verified = True
+            user.save(update_fields=['is_email_verified', 'updated_at'])
+
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        user.last_login_ip = x_forwarded_for.split(',')[0].strip() if x_forwarded_for else request.META.get('REMOTE_ADDR')
+        user.save(update_fields=['last_login_ip', 'updated_at'])
+
+        refresh = RefreshToken.for_user(user)
+        message = _('Signed in with Google!') if provider == 'google.com' else _('Welcome back!')
+        return Response({
+            'success': True,
+            'message': message,
+            'data': {
+                'user': UserSerializer(user).data,
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+            },
+        })
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
     def social_complete(self, request):

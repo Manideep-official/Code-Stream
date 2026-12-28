@@ -45,15 +45,16 @@ export const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 export const DropdownMenuContent = forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & { className?: string; align?: 'start' | 'center' | 'end' }
->(({ className, align = 'end', sideOffset = 8, children, ...props }, ref) => (
+>(({ className, align = 'end', sideOffset = 8, collisionPadding = 12, children, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       className={cn(
-        'z-50 min-w-[180px] bg-bg-card border border-border-primary rounded-lg shadow-lg p-1 animate-slide-down',
+        'z-50 min-w-[200px] max-w-[calc(100vw-24px)] overflow-hidden bg-bg-card border border-border-primary rounded-xl shadow-lg p-1.5 animate-slide-down',
         className
       )}
       sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
       align={align}
       {...props}
     >
@@ -180,7 +181,7 @@ export const DropdownMenuLabel = forwardRef<
 >(({ className, inset, children, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn('px-3 py-1.5 text-xs font-semibold text-text-muted uppercase tracking-wider', inset && 'pl-8', className)}
+    className={cn('px-3 py-2 text-xs font-medium text-text-muted', inset && 'pl-8', className)}
     {...props}
   >
     {children}

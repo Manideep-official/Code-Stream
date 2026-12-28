@@ -137,9 +137,17 @@ export function Header() {
                     </span>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuLabel className="px-3 py-1.5 text-xs font-semibold text-text-muted uppercase tracking-wider">
-                    {user?.email}
+                <DropdownMenuContent align="end" className="w-64 p-1.5">
+                  <DropdownMenuLabel className="px-3 py-2.5">
+                    <p className="text-sm font-semibold text-text-primary truncate">
+                      {user?.full_name || user?.first_name || 'Learner'}
+                    </p>
+                    <p
+                      className="text-xs font-normal text-text-muted truncate mt-0.5"
+                      title={user?.email}
+                    >
+                      {user?.email}
+                    </p>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>

@@ -32,8 +32,8 @@ DEBUG_TOOLBAR_CONFIG = {
     'SHOW_TOOLBAR_CALLBACK': lambda request: DEBUG and not TESTING,
 }
 
-# Email backend for development (console + local JSON outbox)
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Email backend for development (reads EMAIL_BACKEND from .env; falls back to console)
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:5173')
 LOCAL_MODE = env.bool('LOCAL_MODE', default=True)
 

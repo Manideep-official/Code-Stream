@@ -1,6 +1,7 @@
 export * from './Button'
 export * from './BrandLogo'
 export * from './Input'
+export * from './OtpInput'
 export * from './Card'
 export * from './Badge'
 export * from './Avatar'

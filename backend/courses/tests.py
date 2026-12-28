@@ -335,13 +335,36 @@ class TestOTTPaywallAndWorkflows:
         assert res_analytics.status_code == 404
 
     def test_registration_mobile_number_immutable_profile_and_bunny_signing(self, api_client, sample_courses):
-        # Registration requires valid mobile number and locks identity afterwards
+        from users.otp import issue_otp
+
+        # Registration requires verified email OTP token and valid mobile number
+        res_no_token = api_client.post('/api/v1/auth/register/', {
+            'email': 'newviewer@test.com',
+            'password': 'StrongPassword123!',
+            'password_confirm': 'StrongPassword123!',
+            'first_name': 'Ravi',
+            'last_name': 'Kumar',
+            'phone': '+91 9876543210',
+        })
+        assert res_no_token.status_code == 400
+
+        otp, _ = issue_otp('newviewer@test.com', 'signup_verify')
+        res_verify = api_client.post('/api/v1/auth/otp/verify/', {
+            'email': 'newviewer@test.com',
+            'purpose': 'signup_verify',
+            'otp': otp,
+        })
+        assert res_verify.status_code == 200
+        verification_token = res_verify.data['data']['email_verification_token']
+
+        # Missing phone is still rejected
         res_bad_reg = api_client.post('/api/v1/auth/register/', {
             'email': 'newviewer@test.com',
             'password': 'StrongPassword123!',
             'password_confirm': 'StrongPassword123!',
             'first_name': 'Ravi',
             'last_name': 'Kumar',
+            'email_verification_token': verification_token,
         })
         assert res_bad_reg.status_code == 400
 
@@ -352,10 +375,12 @@ class TestOTTPaywallAndWorkflows:
             'first_name': 'Ravi',
             'last_name': 'Kumar',
             'phone': '+91 9876543210',
+            'email_verification_token': verification_token,
         })
         assert res_good_reg.status_code == 201
         assert res_good_reg.data['data']['user']['phone'] == '+91 9876543210'
         assert res_good_reg.data['data']['user']['role'] == 'student'
+        assert res_good_reg.data['data']['user']['is_email_verified'] is True
 
         created_user = User.objects.get(email='newviewer@test.com')
         api_client.force_authenticate(user=created_user)

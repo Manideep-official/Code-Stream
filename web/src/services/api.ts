@@ -154,7 +154,15 @@ class ApiClient {
     }
   }
 
-  async register(data: { email: string; password: string; password_confirm: string; first_name: string; last_name: string; phone: string }) {
+  async register(data: {
+    email: string
+    password: string
+    password_confirm: string
+    first_name: string
+    last_name: string
+    phone: string
+    email_verification_token: string
+  }) {
     const response = await this.client.post('/auth/register/', data)
     const resData = response.data
     const tokenData = resData?.data || resData
@@ -459,6 +467,40 @@ class ApiClient {
   async resendVerification(email?: string) {
     const response = await this.client.post('/auth/resend_verification/', { email })
     return response.data
+  }
+
+  async sendOtp(email: string, purpose: 'signup_verify' | 'verify_email' | 'password_reset' | 'login_otp') {
+    const response = await this.client.post('/auth/otp/send/', {
+      email: email.trim().toLowerCase(),
+      purpose,
+    })
+    return response.data
+  }
+
+  async verifyOtp(email: string, otp: string, purpose: 'signup_verify' | 'verify_email' | 'password_reset' | 'login_otp') {
+    const response = await this.client.post('/auth/otp/verify/', {
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+      purpose,
+    })
+    const resData = response.data
+    const tokenData = resData?.data
+    if (purpose === 'login_otp' && tokenData?.access) {
+      await saveTokens(tokenData.access, tokenData.refresh)
+    }
+    return resData
+  }
+
+  async firebaseGoogleLogin(idToken: string) {
+    const response = await this.client.post('/auth/social/firebase/', {
+      id_token: idToken,
+    })
+    const resData = response.data
+    const tokenData = resData?.data
+    if (tokenData?.access) {
+      await saveTokens(tokenData.access, tokenData.refresh)
+    }
+    return resData
   }
 
   // Generic methods
