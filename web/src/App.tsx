@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { QueryProvider } from './context/QueryProvider'
 import { ThemeProvider } from './context/ThemeProvider'
@@ -33,6 +33,7 @@ import { useAuthStore } from './store'
 
 function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuthStore()
+  const location = useLocation()
 
   if (isLoading) {
     return (
@@ -43,7 +44,8 @@ function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    const callbackUrl = `${location.pathname}${location.search}`
+    return <Navigate to={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
   }
 
   return <Outlet />

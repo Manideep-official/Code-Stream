@@ -20,8 +20,14 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env('CORS_ALLOWED_ORIGINS')
 
+# Strict production guards
+if not SECRET_KEY:
+    raise ValueError('SECRET_KEY must be set in production environment')
+
 # Allowed hosts - strict in production
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
+if not ALLOWED_HOSTS or ALLOWED_HOSTS == ['*']:
+    raise ValueError('ALLOWED_HOSTS must be explicitly configured in production (wildcard "*" is not allowed)')
 
 # Rate limiting enabled
 RATELIMIT_ENABLE = True
@@ -38,7 +44,8 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 # Static files
 STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
 
-# Logging - production level
+# Logging - remove require_debug_true filter so production warnings/errors actually emit
+LOGGING['handlers']['console'].pop('filters', None)
 LOGGING['handlers']['console']['level'] = 'WARNING'
 LOGGING['root']['level'] = 'WARNING'
 LOGGING['loggers']['django']['level'] = 'WARNING'

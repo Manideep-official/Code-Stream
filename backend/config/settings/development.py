@@ -62,9 +62,9 @@ if USE_LOCAL_CACHE:
     }
     SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 
-# Celery: Execute tasks eagerly (in-memory) for development & testing
+# Celery: Execute tasks eagerly (in-memory) for development & testing without crashing HTTP requests on retries
 CELERY_TASK_ALWAYS_EAGER = True
-CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_EAGER_PROPAGATES = False
 CELERY_BROKER_URL = 'memory://'
 CELERY_RESULT_BACKEND = 'cache+memory://'
 

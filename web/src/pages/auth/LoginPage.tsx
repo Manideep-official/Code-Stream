@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { useAuthStore } from '../../store'
@@ -23,7 +24,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -82,12 +82,8 @@ export function LoginPage() {
   return (
     <div className="w-full">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-text-primary mb-6">
-          <svg className="h-10 w-10 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>CodeStream</span>
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Welcome back</h1>
         <p className="text-text-secondary mt-2">Sign in to continue your learning journey</p>
@@ -132,7 +128,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text-primary transition-colors pointer-events-auto cursor-pointer"
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -140,18 +136,6 @@ export function LoginPage() {
               }
               disabled={isLoading}
             />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-4 w-4 rounded border-border-primary text-primary-600 focus:ring-2 focus:ring-primary-500/20"
-              />
-              <span className="text-sm text-text-secondary">Remember me</span>
-            </label>
           </div>
 
           <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>

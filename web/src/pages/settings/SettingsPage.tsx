@@ -7,10 +7,10 @@ import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
-import { MainLayout } from '../../components/layout'
+import { DashboardLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { User, Mail, Phone, Lock, Bell, Palette, Save, ShieldCheck, KeyRound } from 'lucide-react'
+import { User, Mail, Phone, Lock, Bell, Palette, Save, ShieldCheck, KeyRound, Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export function SettingsPage() {
@@ -19,6 +19,11 @@ export function SettingsPage() {
   const [showSessions, setShowSessions] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [showDeletePassword, setShowDeletePassword] = useState(false)
 
   const [preferences, setPreferences] = useState({
     language: user?.preferences?.language || 'en',
@@ -82,6 +87,10 @@ export function SettingsPage() {
       toast.error('Password must be at least 8 characters')
       return
     }
+    if (!/[A-Z]/.test(passwordData.new_password) || !/[a-z]/.test(passwordData.new_password) || !/[0-9]/.test(passwordData.new_password) || !/[!@#$%^&*]/.test(passwordData.new_password)) {
+      toast.error('Password must include uppercase, lowercase, number, and special character (!@#$%^&*)')
+      return
+    }
     setSaving(true)
     try {
       const response = await api.changePassword({
@@ -106,8 +115,8 @@ export function SettingsPage() {
   }
 
   return (
-    <MainLayout>
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 max-w-4xl">
+    <DashboardLayout>
+      <div className="max-w-4xl space-y-6">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-primary">Settings</h1>
           <p className="text-text-secondary">View your registered account details, playback preferences, and security settings</p>
@@ -191,8 +200,8 @@ export function SettingsPage() {
               <Card>
                 <h3 className="font-semibold text-text-primary mb-4">Language</h3>
                 <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-2">Interface Language</label>
-                  <select value={preferences.language} onChange={(e) => setPreferences({...preferences, language: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
+                  <label htmlFor="pref-language" className="block text-sm font-medium text-text-secondary mb-2">Interface Language</label>
+                  <select id="pref-language" value={preferences.language} onChange={(e) => setPreferences({...preferences, language: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
                     <option value="en">English</option>
                     <option value="es">Spanish</option>
                     <option value="fr">French</option>
@@ -209,8 +218,8 @@ export function SettingsPage() {
                 <h3 className="font-semibold text-text-primary mb-4">Playback</h3>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">Default Speed</label>
-                    <select value={preferences.playback_speed} onChange={(e) => setPreferences({...preferences, playback_speed: parseFloat(e.target.value)})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
+                    <label htmlFor="pref-speed" className="block text-sm font-medium text-text-secondary mb-2">Default Speed</label>
+                    <select id="pref-speed" value={preferences.playback_speed} onChange={(e) => setPreferences({...preferences, playback_speed: parseFloat(e.target.value)})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
                       <option value="0.5">0.5x</option>
                       <option value="0.75">0.75x</option>
                       <option value="1">1x (Normal)</option>
@@ -220,8 +229,8 @@ export function SettingsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-text-secondary mb-2">Default Quality</label>
-                    <select value={preferences.playback_quality} onChange={(e) => setPreferences({...preferences, playback_quality: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
+                    <label htmlFor="pref-quality" className="block text-sm font-medium text-text-secondary mb-2">Default Quality</label>
+                    <select id="pref-quality" value={preferences.playback_quality} onChange={(e) => setPreferences({...preferences, playback_quality: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
                       <option value="auto">Auto</option>
                       <option value="1080p">1080p</option>
                       <option value="720p">720p</option>
@@ -279,9 +288,66 @@ export function SettingsPage() {
                 </Button>
               </div>
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <Input label="Previous / Current Password" type="password" name="current_password" value={passwordData.current_password} onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})} placeholder="••••••••" autoComplete="current-password" leftIcon={<Lock className="h-5 w-5" />} />
-                <Input label="New Password" type="password" name="new_password" value={passwordData.new_password} onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})} placeholder="••••••••" autoComplete="new-password" leftIcon={<Lock className="h-5 w-5" />} />
-                <Input label="Confirm New Password" type="password" name="confirm_password" value={passwordData.confirm_password} onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})} placeholder="••••••••" autoComplete="new-password" leftIcon={<Lock className="h-5 w-5" />} />
+                <Input
+                  label="Previous / Current Password"
+                  type={showCurrentPassword ? 'text' : 'password'}
+                  name="current_password"
+                  value={passwordData.current_password}
+                  onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  leftIcon={<Lock className="h-5 w-5" />}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                      aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                    >
+                      {showCurrentPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  }
+                />
+                <Input
+                  label="New Password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  name="new_password"
+                  value={passwordData.new_password}
+                  onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})}
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  leftIcon={<Lock className="h-5 w-5" />}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                      aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                    >
+                      {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  }
+                />
+                <Input
+                  label="Confirm New Password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  name="confirm_password"
+                  value={passwordData.confirm_password}
+                  onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})}
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  leftIcon={<Lock className="h-5 w-5" />}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                      aria-label={showConfirmPassword ? 'Hide confirm new password' : 'Show confirm new password'}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  }
+                />
                 <Button type="submit" className="w-full sm:w-auto" isLoading={saving}>
                   <Save className="h-4 w-4 mr-2" /> Change Password
                 </Button>
@@ -314,15 +380,30 @@ export function SettingsPage() {
                 <div className="space-y-3 max-w-md pt-2">
                   <Input
                     label="Confirm Current Password"
-                    type="password"
+                    type={showDeletePassword ? 'text' : 'password'}
                     value={deletePassword}
                     onChange={(e) => setDeletePassword(e.target.value)}
                     placeholder="Enter password to confirm"
+                    autoComplete="current-password"
+                    leftIcon={<Lock className="h-5 w-5" />}
+                    rightIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowDeletePassword(!showDeletePassword)}
+                        className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                        aria-label={showDeletePassword ? 'Hide delete confirmation password' : 'Show delete confirmation password'}
+                      >
+                        {showDeletePassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                      </button>
+                    }
                   />
                   <div className="flex gap-2">
                     <Button
                       variant="destructive"
+                      disabled={!deletePassword.trim()}
+                      isLoading={deleting}
                       onClick={async () => {
+                        setDeleting(true)
                         try {
                           await api.deleteAccount(deletePassword)
                           toast.success('Account deactivated')
@@ -330,12 +411,14 @@ export function SettingsPage() {
                           window.location.href = '/login'
                         } catch {
                           toast.error('Invalid password')
+                        } finally {
+                          setDeleting(false)
                         }
                       }}
                     >
                       Confirm Deactivation
                     </Button>
-                    <Button variant="ghost" onClick={() => { setShowDeleteConfirm(false); setDeletePassword('') }}>
+                    <Button variant="ghost" disabled={deleting} onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); setShowDeletePassword(false) }}>
                       Cancel
                     </Button>
                   </div>
@@ -345,7 +428,7 @@ export function SettingsPage() {
           </TabsContent>
         </Tabs>
       </div>
-    </MainLayout>
+    </DashboardLayout>
   )
 }
 

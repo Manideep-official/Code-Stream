@@ -26,6 +26,7 @@ describe('Utility Functions', () => {
       expect(formatDuration(3600)).toBe('1:00:00')
       expect(formatDuration(3661)).toBe('1:01:01')
       expect(formatDuration(7325)).toBe('2:02:05')
+      expect(formatDuration(12.987)).toBe('0:12')
     })
   })
 
@@ -54,11 +55,12 @@ describe('Utility Functions', () => {
   })
 
   describe('formatPrice', () => {
-    it('formats price in USD', () => {
-      expect(formatPrice(0)).toBe('$0')
-      expect(formatPrice(29)).toBe('$29')
-      expect(formatPrice(29.99)).toBe('$30')
-      expect(formatPrice(249)).toBe('$249')
+    it('formats price in INR by default and preserves decimals when fractional', () => {
+      expect(formatPrice(0)).toBe('₹0')
+      expect(formatPrice(99)).toBe('₹99')
+      expect(formatPrice(999)).toBe('₹999')
+      expect(formatPrice(29.99, 'USD')).toBe('$29.99')
+      expect(formatPrice(249, 'USD')).toBe('$249')
       expect(formatPrice(249, 'EUR')).toBe('€249')
     })
   })

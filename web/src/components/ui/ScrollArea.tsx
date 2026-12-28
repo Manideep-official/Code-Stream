@@ -23,8 +23,18 @@ export const ScrollAreaRoot = forwardRef<HTMLDivElement, ScrollAreaProps>(
       <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
         {props.children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollAreaPrimitive.ScrollAreaScrollbar orientation="vertical" className="flex flex-col items-center" />
-      <ScrollAreaPrimitive.ScrollAreaScrollbar orientation="horizontal" className="flex flex-row items-center" />
+      <ScrollAreaPrimitive.ScrollAreaScrollbar
+        orientation="vertical"
+        className="flex w-2.5 touch-none select-none flex-col items-center p-[1px]"
+      >
+        <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border-secondary" />
+      </ScrollAreaPrimitive.ScrollAreaScrollbar>
+      <ScrollAreaPrimitive.ScrollAreaScrollbar
+        orientation="horizontal"
+        className="flex h-2.5 touch-none select-none flex-row items-center p-[1px]"
+      >
+        <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border-secondary" />
+      </ScrollAreaPrimitive.ScrollAreaScrollbar>
     </ScrollAreaPrimitive.Root>
   )
 )

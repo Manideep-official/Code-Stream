@@ -55,17 +55,24 @@ class SubscriptionAdmin(admin.ModelAdmin):
     def cancel_subscriptions(self, request, queryset):
         import stripe
         from django.conf import settings
-        stripe.api_key = settings.STRIPE_SECRET_KEY
-        
+        from django.core.cache import cache
+
+        stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '') or ''
+        stripe_configured = bool(stripe_key and 'your_' not in stripe_key and stripe_key != 'sk_test_placeholder')
+        if stripe_configured:
+            stripe.api_key = stripe_key
+
         count = 0
         for sub in queryset.filter(status__in=['active', 'trialing']):
             try:
-                stripe.Subscription.modify(
-                    sub.stripe_subscription_id,
-                    cancel_at_period_end=True,
-                )
+                if stripe_configured and not sub.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
+                    stripe.Subscription.modify(
+                        sub.stripe_subscription_id,
+                        cancel_at_period_end=True,
+                    )
                 sub.cancel_at_period_end = True
                 sub.save(update_fields=['cancel_at_period_end', 'updated_at'])
+                cache.delete(f"user_sub_active_{sub.user.id}")
                 count += 1
             except Exception as e:
                 self.message_user(request, f"Failed to cancel {sub}: {e}", level='ERROR')
@@ -76,17 +83,24 @@ class SubscriptionAdmin(admin.ModelAdmin):
     def reactivate_subscriptions(self, request, queryset):
         import stripe
         from django.conf import settings
-        stripe.api_key = settings.STRIPE_SECRET_KEY
-        
+        from django.core.cache import cache
+
+        stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '') or ''
+        stripe_configured = bool(stripe_key and 'your_' not in stripe_key and stripe_key != 'sk_test_placeholder')
+        if stripe_configured:
+            stripe.api_key = stripe_key
+
         count = 0
         for sub in queryset.filter(status='active', cancel_at_period_end=True):
             try:
-                stripe.Subscription.modify(
-                    sub.stripe_subscription_id,
-                    cancel_at_period_end=False,
-                )
+                if stripe_configured and not sub.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
+                    stripe.Subscription.modify(
+                        sub.stripe_subscription_id,
+                        cancel_at_period_end=False,
+                    )
                 sub.cancel_at_period_end = False
                 sub.save(update_fields=['cancel_at_period_end', 'updated_at'])
+                cache.delete(f"user_sub_active_{sub.user.id}")
                 count += 1
             except Exception as e:
                 self.message_user(request, f"Failed to reactivate {sub}: {e}", level='ERROR')

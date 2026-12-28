@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { api } from '../../services/api'
@@ -17,6 +18,7 @@ export function ResetPasswordPage() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -29,7 +31,7 @@ export function ResetPasswordPage() {
     }
   }, [token, navigate])
 
-  const validateField = (name: string, value: string) => {
+  const validateField = (name: string, value: string, passwordOverride?: string) => {
     if (name === 'password') {
       if (!value) return 'Password is required'
       if (value.length < 8) return 'Password must be at least 8 characters'
@@ -40,7 +42,7 @@ export function ResetPasswordPage() {
     }
     if (name === 'confirmPassword') {
       if (!value) return 'Please confirm your password'
-      if (value !== password) return 'Passwords do not match'
+      if (value !== (passwordOverride ?? password)) return 'Passwords do not match'
     }
     return ''
   }
@@ -53,6 +55,10 @@ export function ResetPasswordPage() {
     if (touched[name]) {
       const error = validateField(name, value)
       setErrors((prev) => ({ ...prev, [name]: error }))
+    }
+    if (name === 'password' && touched.confirmPassword) {
+      const confirmError = validateField('confirmPassword', confirmPassword, value)
+      setErrors((prev) => ({ ...prev, confirmPassword: confirmError }))
     }
   }
 
@@ -128,12 +134,8 @@ export function ResetPasswordPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-text-primary mb-6">
-          <svg className="h-10 w-10 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>CodeStream</span>
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Reset your password</h1>
         <p className="text-text-secondary mt-2">Enter your new password below</p>
@@ -171,7 +173,7 @@ export function ResetPasswordPage() {
             <Input
               label="Confirm New Password"
               name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
+              type={showConfirmPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={handleChange}
               onBlur={handleBlur}
@@ -182,11 +184,11 @@ export function ResetPasswordPage() {
               rightIcon={
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               }
               disabled={isLoading}

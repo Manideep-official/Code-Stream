@@ -24,15 +24,19 @@ class HasActiveSubscriptionOrPreview(BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
+        # Defer preview vs subscription check to has_object_permission so
+        # non-subscribers can access free preview lessons, resources, and quizzes.
+        return True
 
-        cache_key = f"user_sub_active_{request.user.id}"
+    def _user_has_active_subscription(self, user):
+        cache_key = f"user_sub_active_{user.id}"
         cached_status = cache.get(cache_key)
 
         if cached_status is not None:
             return cached_status
 
         now = timezone.now()
-        has_sub = request.user.subscriptions.filter(
+        has_sub = user.subscriptions.filter(
             status__in=['active', 'trialing'],
             current_period_end__gt=now
         ).exists()
@@ -47,7 +51,7 @@ class HasActiveSubscriptionOrPreview(BasePermission):
         if hasattr(obj, 'lesson') and hasattr(obj.lesson, 'is_preview') and obj.lesson.is_preview:
             return True
 
-        return self.has_permission(request, view)
+        return self._user_has_active_subscription(request.user)
 
 
 class HasActiveSubscription(BasePermission):

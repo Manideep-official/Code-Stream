@@ -158,15 +158,23 @@ def verify_active_subscriptions():
         try:
             stripe_sub = stripe.Subscription.retrieve(sub.stripe_subscription_id)
             
-            # Check if status changed
-            if stripe_sub.status != sub.status:
+            # Check if status, cancellation flag, or billing period changed
+            stripe_period_end_ts = getattr(stripe_sub, 'current_period_end', None)
+            local_period_end_ts = int(sub.current_period_end.timestamp()) if sub.current_period_end else None
+            if (
+                stripe_sub.status != sub.status
+                or bool(stripe_sub.cancel_at_period_end) != bool(sub.cancel_at_period_end)
+                or (stripe_period_end_ts and stripe_period_end_ts != local_period_end_ts)
+            ):
                 sub.sync_from_stripe(stripe_sub)
                 synced += 1
                 
         except stripe.error.InvalidRequestError:
             # Subscription might have been deleted in Stripe
+            from django.core.cache import cache
             sub.status = Subscription.Status.CANCELED
             sub.save(update_fields=['status', 'updated_at'])
+            cache.delete(f"user_sub_active_{sub.user.id}")
         except Exception as e:
             # Log error but continue
             print(f"Error verifying subscription {sub.id}: {e}")
@@ -233,19 +241,23 @@ def send_renewal_reminders():
     ).select_related('user', 'plan')
     
     for sub in subscriptions:
-        send_mail(
-            subject='CodeStream - Your Annual Subscription Renews Soon',
-            message=f'''
+        symbol = '₹' if (sub.plan.currency or '').upper() == 'INR' else '$'
+        subject = 'CodeStream - Your Annual Subscription Renews Soon'
+        message = f'''
 Hi {sub.user.get_full_name() or sub.user.email},
 
-Your annual subscription (${sub.plan.price}/year) renews in 7 days on
+Your annual subscription ({symbol}{sub.plan.price}/year) renews in 7 days on
 {sub.current_period_end.strftime('%B %d, %Y')}.
 
 To manage your subscription, visit {settings.FRONTEND_URL}/settings/billing
 
 Best,
 The CodeStream Team
-            ''',
+            '''
+        record_email(subject=subject, message=message, recipient=sub.user.email, category='subscription')
+        send_mail(
+            subject=subject,
+            message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[sub.user.email],
             fail_silently=True,

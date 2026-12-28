@@ -42,7 +42,7 @@ export function BillingPage() {
       setEvents(evtRes?.data || [])
       setPlans(plansRes?.results || plansRes?.data || (Array.isArray(plansRes) ? plansRes : []))
     } catch {
-      // handled gracefully
+      toast.error('Failed to load billing information')
     } finally {
       setLoadingPlans(false)
     }
@@ -213,7 +213,7 @@ export function BillingPage() {
                   <Card
                     key={plan.id}
                     className={cn(
-                      'relative flex flex-col p-6',
+                      'relative overflow-visible flex flex-col p-6 h-full',
                       isCurrent && 'border-2 border-primary-500 shadow-lg'
                     )}
                   >
@@ -226,7 +226,7 @@ export function BillingPage() {
                       ) : null}
                     </div>
                     <div className="flex items-baseline gap-1 mb-4">
-                      <span className="font-display text-3xl font-bold text-text-primary">{formatPrice(Number(plan.price))}</span>
+                      <span className="font-display text-3xl font-bold text-text-primary">{formatPrice(Number(plan.price), plan.currency || 'INR')}</span>
                       <span className="text-text-muted text-sm">/{plan.interval === 'month' ? 'mo' : 'yr'}</span>
                     </div>
                     <ul className="space-y-2 mb-6 flex-1">
@@ -277,7 +277,7 @@ export function BillingPage() {
                     <tr key={sub.id} className="hover:bg-bg-secondary/60">
                       <td className="px-4 py-3 font-semibold text-text-primary">{sub.plan?.name}</td>
                       <td className="px-4 py-3 font-mono text-text-primary">
-                        {formatPrice(Number(sub.plan?.price || 0))}/{sub.plan?.interval === 'year' ? 'yr' : 'mo'}
+                        {formatPrice(Number(sub.plan?.price || 0), sub.plan?.currency || 'INR')}/{sub.plan?.interval === 'year' ? 'yr' : 'mo'}
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={sub.status === 'active' ? 'success' : sub.status === 'trialing' ? 'warning' : 'ghost'}>

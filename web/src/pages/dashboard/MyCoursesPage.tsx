@@ -21,18 +21,32 @@ export function MyCoursesPage() {
     queryFn: () => api.getMyEnrollments(),
   })
 
+  const { data: progressData } = useQuery({
+    queryKey: queryKeys.progress.list,
+    queryFn: () => api.getAllProgress(),
+  })
+
   const enrollments = enrollmentsData?.data || enrollmentsData?.results || (Array.isArray(enrollmentsData) ? enrollmentsData : [])
+  const progressList = progressData?.data || progressData?.results || (Array.isArray(progressData) ? progressData : [])
+  const activeCourseSlugs = new Set<string>(
+    progressList
+      .filter((p: any) => !p.completed && ((p.watch_time_seconds || 0) > 0 || (p.last_position_seconds || 0) > 0))
+      .map((p: any) => p.course_slug)
+      .filter(Boolean)
+  )
 
   const filteredEnrollments = enrollments.filter((e: any) => {
+    const pct = e.completion_percentage || 0
+    const isActive = pct > 0 && pct < 100 || (pct === 0 && activeCourseSlugs.has(e.course?.slug))
     if (filter === 'all') return true
-    if (filter === 'completed') return e.completion_percentage === 100
-    if (filter === 'in-progress') return e.completion_percentage > 0 && e.completion_percentage < 100
-    if (filter === 'not-started') return e.completion_percentage === 0
+    if (filter === 'completed') return pct === 100
+    if (filter === 'in-progress') return isActive
+    if (filter === 'not-started') return pct === 0 && !activeCourseSlugs.has(e.course?.slug)
     return true
   }).sort((a: any, b: any) => {
-    if (sortBy === 'recent') return new Date(b.last_accessed_at).getTime() - new Date(a.last_accessed_at).getTime()
-    if (sortBy === 'progress') return b.completion_percentage - a.completion_percentage
-    if (sortBy === 'alphabetical') return a.course.title.localeCompare(b.course.title)
+    if (sortBy === 'recent') return new Date(b.last_accessed_at || 0).getTime() - new Date(a.last_accessed_at || 0).getTime()
+    if (sortBy === 'progress') return (b.completion_percentage || 0) - (a.completion_percentage || 0)
+    if (sortBy === 'alphabetical') return (a.course?.title || '').localeCompare(b.course?.title || '')
     return 0
   })
 
@@ -116,7 +130,7 @@ function CourseCard({ enrollment }: { enrollment: any }) {
             </div>
           )}
           <div className="absolute bottom-2 left-2">
-            <span className="px-2 py-1 bg-black/70 text-white text-xs rounded">{formatDurationShort(course?.total_duration_seconds || 0)}</span>
+            <span className="px-2 py-1 bg-black/70 text-white text-xs rounded">{course?.duration_display || formatDurationShort(course?.total_duration_seconds || 0)}</span>
           </div>
         </div>
         <div className="flex-1 flex flex-col">

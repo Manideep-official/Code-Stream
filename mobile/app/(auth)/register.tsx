@@ -27,12 +27,13 @@ export default function RegisterScreen() {
     terms: false,
   })
   const [showPassword, setShowPassword] = React.useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
   const [showRequirements, setShowRequirements] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const [touched, setTouched] = React.useState<Record<string, boolean>>({})
 
-  const validateField = (name: string, value: string | boolean) => {
+  const validateField = (name: string, value: string | boolean, passwordOverride?: string) => {
     const stringValue = String(value)
     switch (name) {
       case 'firstName':
@@ -50,10 +51,14 @@ export default function RegisterScreen() {
       case 'password':
         if (!stringValue) return 'Password is required'
         if (stringValue.length < 8) return 'Password must be at least 8 characters'
+        if (!/[A-Z]/.test(stringValue)) return 'Must contain at least one uppercase letter'
+        if (!/[a-z]/.test(stringValue)) return 'Must contain at least one lowercase letter'
+        if (!/[0-9]/.test(stringValue)) return 'Must contain at least one number'
+        if (!/[!@#$%^&*]/.test(stringValue)) return 'Must contain at least one special character'
         break
       case 'confirmPassword':
         if (!stringValue) return 'Please confirm your password'
-        if (stringValue !== formData.password) return 'Passwords do not match'
+        if (stringValue !== (passwordOverride ?? formData.password)) return 'Passwords do not match'
         break
       case 'terms':
         if (!value) return 'You must agree to the terms'
@@ -65,8 +70,12 @@ export default function RegisterScreen() {
   const handleChange = (name: string, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [name]: value }))
     if (touched[name]) {
-      const error = validateField(name, String(value))
+      const error = validateField(name, value)
       setErrors((prev) => ({ ...prev, [name]: error }))
+    }
+    if (name === 'password' && touched.confirmPassword) {
+      const confirmError = validateField('confirmPassword', formData.confirmPassword, String(value))
+      setErrors((prev) => ({ ...prev, confirmPassword: confirmError }))
     }
   }
 
@@ -196,7 +205,7 @@ export default function RegisterScreen() {
             <Input
               label="Email"
               name="email"
-              type="email"
+              keyboardType="email-address"
               value={formData.email}
               onChangeText={(text) => handleChange('email', text)}
               onBlur={() => handleBlur('email')}
@@ -216,7 +225,7 @@ export default function RegisterScreen() {
               </View>
               <Input
                 name="password"
-                type={showPassword ? 'text' : 'password'}
+                secureTextEntry={!showPassword}
                 value={formData.password}
                 onChangeText={(text) => handleChange('password', text)}
                 onBlur={() => handleBlur('password')}
@@ -224,7 +233,10 @@ export default function RegisterScreen() {
                 placeholder="••••••••"
                 leftIcon={<Lock color="#64748b" size={20} />}
                 rightIcon={
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
                     {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
                   </TouchableOpacity>
                 }
@@ -261,8 +273,9 @@ export default function RegisterScreen() {
             </View>
 
             <Input
+              label="Confirm Password"
               name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
+              secureTextEntry={!showConfirmPassword}
               value={formData.confirmPassword}
               onChangeText={(text) => handleChange('confirmPassword', text)}
               onBlur={() => handleBlur('confirmPassword')}
@@ -270,8 +283,11 @@ export default function RegisterScreen() {
               placeholder="••••••••"
               leftIcon={<Lock color="#64748b" size={20} />}
               rightIcon={
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
+                <TouchableOpacity
+                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                >
+                  {showConfirmPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
                 </TouchableOpacity>
               }
               disabled={isLoading}

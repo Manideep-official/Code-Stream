@@ -73,45 +73,39 @@ const heroTracks = [
 const features = [
   {
     icon: BookOpen,
-    title: 'All-Access Course Library',
+    title: 'Curated Engineering Tracks',
     description:
-      'Unlimited access to C, Python, Java, TypeScript, and systems architecture under a single membership. Zero per-course fees.',
-    span: 'lg:col-span-2',
+      'Deep, project-driven courses across modern programming languages, test automation, and software architecture—with zero per-course fees.',
   },
   {
     icon: PlayCircle,
-    title: 'Signed Range Streaming',
+    title: 'Adaptive Video Player',
     description:
-      'Instant seeking, playback speed control, auto-resume heartbeats, and paywall-enforced streaming.',
-    span: '',
+      'Instant seeking, playback speed controls, auto-resume tracking, and distraction-free viewing built for focused study sessions.',
   },
   {
     icon: Trophy,
-    title: 'Verified PDF Certificates',
+    title: 'Verifiable Certificates',
     description:
-      'Auto-generated downloadable PDF credentials with unique verification IDs and public lookup.',
-    span: '',
+      'Download tamper-resistant PDF credentials with unique verification IDs the moment you finish every lesson and assessment.',
   },
   {
     icon: Zap,
-    title: 'Interactive Quizzes & Code',
+    title: 'Hands-On Labs & Code',
     description:
-      'Syntax-highlighted snippets, downloadable lab files, and scored knowledge checks beside every lesson.',
-    span: 'lg:col-span-2',
+      'Annotated code snippets, downloadable starter packs, and structured reference notes sitting right beside every lesson.',
   },
   {
     icon: Shield,
-    title: 'Role-Based Security',
+    title: 'Protected Learning Workspace',
     description:
-      'Short-lived JWT rotation, token blacklisting, server-side paywall guards, and instructor ownership rules.',
-    span: '',
+      'Encrypted authentication, active device limits, and signed media delivery safeguard your account and course materials.',
   },
   {
     icon: Users,
-    title: 'Authoring Studio & Admin',
+    title: 'Scored Knowledge Checks',
     description:
-      'Full course, module, lesson, video upload, resource, and quiz authoring plus live revenue analytics.',
-    span: 'lg:col-span-2',
+      'Reinforce concepts with module quizzes that validate mastery, track your attempt history, and qualify your completion score.',
   },
 ]
 
@@ -125,18 +119,18 @@ const courseCategories = [
 const howItWorksSteps = [
   {
     step: '01',
-    title: 'Create your free account',
-    description: 'Sign up in seconds and watch free preview lessons across every programming track.',
+    title: 'Create your account',
+    description: 'Sign up in under a minute and preview open lessons across every engineering track.',
   },
   {
     step: '02',
-    title: 'Unlock the entire catalog',
-    description: 'One Monthly or Annual pass removes every lock — courses, source files, quizzes, and certificates.',
+    title: 'Activate your membership',
+    description: 'One Monthly or Annual plan unlocks the entire curriculum, labs, assessments, and certificates.',
   },
   {
     step: '03',
-    title: 'Build, quiz & earn credentials',
-    description: 'Complete lessons at 90%+, pass quizzes, and download verified PDF certificates immediately.',
+    title: 'Learn, practice & certify',
+    description: 'Track watch progress in real time, pass assessments, and download verifiable PDF credentials.',
   },
 ]
 
@@ -145,21 +139,21 @@ const testimonials = [
     name: 'Sarah Chen',
     role: 'Staff Software Engineer',
     content:
-      "CodeStream's single-pass model removed every barrier. I moved from Python fundamentals straight into Java microservices without buying a second course.",
+      "MadhuTechSkill's unified membership removed every friction point. I moved straight from test automation into backend architecture without buying another course.",
     avatar: 'SC',
   },
   {
     name: 'Marcus Johnson',
     role: 'Systems Developer',
     content:
-      'The editorial layout, keyboard-friendly player, and side-by-side code snippets make focused deep work feel effortless.',
+      'The focused player layout, speed controls, and side-by-side code references make deep technical study genuinely enjoyable.',
     avatar: 'MJ',
   },
   {
     name: 'Priya Sharma',
     role: 'Full-Stack Lead',
     content:
-      'Auto-issued PDF certificates with instant public verification links gave our whole team a credible way to share progress.',
+      'Publicly verifiable PDF certificates gave our engineering team a reliable way to showcase verified skill milestones.',
     avatar: 'PS',
   },
 ]
@@ -203,7 +197,7 @@ export function HomePage() {
                 transition={{ duration: 0.45, ease: EDITORIAL_EASE }}
               >
                 <span className="inline-flex items-center gap-2 bg-teal-200/90 text-teal-800 border border-teal-300/60 rounded-full px-4 py-1.5 text-xs font-bold tracking-wider uppercase">
-                  <StatusPulse label="All-Access OTT Engineering Platform" />
+                  <StatusPulse label="MadhuTechSkill · All-Access Membership" />
                 </span>
               </motion.div>
 
@@ -211,11 +205,11 @@ export function HomePage() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.08, ease: EDITORIAL_EASE }}
-                className="font-display text-4xl sm:text-5xl lg:text-[58px] font-bold leading-[1.06] tracking-tight text-text-primary"
+                className="font-display text-4xl sm:text-5xl lg:text-[58px] font-bold leading-[1.05] tracking-tight text-text-primary"
               >
-                One pass.
+                Build real systems.
                 <br />
-                <span className="gradient-text">Every engineering track</span> unlocked.
+                <span className="gradient-text">Master every stack.</span>
               </motion.h1>
 
               <motion.p
@@ -224,22 +218,22 @@ export function HomePage() {
                 transition={{ duration: 0.52, delay: 0.16, ease: EDITORIAL_EASE }}
                 className="text-base sm:text-lg text-text-muted leading-relaxed max-w-xl"
               >
-                Learn C, Python, Java, and full-stack TypeScript in a unified OTT workspace with adaptive video playback, interactive quizzes, downloadable labs, and verified PDF certificates.
+                Structured video engineering tracks, hands-on lab packs, graded assessments, and verifiable certificates—unified under one membership designed for serious developers.
               </motion.p>
 
               <motion.div
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.24, ease: EDITORIAL_EASE }}
-                className="flex flex-wrap gap-3.5 pt-2"
+                className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-2"
               >
-                <Button size="lg" asChild className="rounded-xl px-7">
+                <Button size="lg" asChild className="rounded-xl px-7 w-full sm:w-auto">
                   <Link to={isAuthenticated ? '/dashboard' : '/register'}>
                     <span>{isAuthenticated ? 'Open Dashboard' : 'Start Learning Free'}</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <Button size="lg" variant="outline" asChild className="rounded-xl px-7">
+                <Button size="lg" variant="outline" asChild className="rounded-xl px-7 w-full sm:w-auto">
                   <Link to="/courses">Explore Catalog</Link>
                 </Button>
               </motion.div>
@@ -277,14 +271,14 @@ export function HomePage() {
                 style={{ boxShadow: '0 28px 70px rgba(10, 28, 46, 0.28)' }}
               >
                 {/* Top window chrome */}
-                <div className="flex items-center justify-between px-5 py-3.5 border-b border-navy-800 bg-navy-900/90">
-                  <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-error-500/80" />
-                    <span className="w-3 h-3 rounded-full bg-warning-500/80" />
-                    <span className="w-3 h-3 rounded-full bg-success-500/80" />
-                    <span className="ml-3 font-mono text-xs text-navy-200">{activeTrack.file}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-navy-800 bg-navy-900/90">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-error-500/80 shrink-0" />
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-warning-500/80 shrink-0" />
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-success-500/80 shrink-0" />
+                    <span className="ml-2 font-mono text-xs text-navy-200 truncate">{activeTrack.file}</span>
                   </div>
-                  <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
+                  <span className="font-mono text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30 whitespace-nowrap">
                     {activeTrack.badge}
                   </span>
                 </div>
@@ -314,7 +308,7 @@ export function HomePage() {
                 </div>
 
                 {/* Animated code view */}
-                <div className="p-5 min-h-[210px] font-mono text-[13px] leading-relaxed text-[#dff8f4] overflow-x-auto">
+                <div className="p-4 sm:p-5 min-h-[190px] sm:min-h-[210px] font-mono text-xs sm:text-[13px] leading-relaxed text-[#dff8f4] overflow-x-auto">
                   <AnimatePresence mode="wait">
                     <motion.pre
                       key={activeTrack.key}
@@ -330,7 +324,7 @@ export function HomePage() {
                 </div>
 
                 {/* Bottom status bar */}
-                <div className="px-5 py-3.5 border-t border-navy-800 bg-navy-900/70 flex items-center justify-between gap-4 text-xs">
+                <div className="px-4 sm:px-5 py-3 border-t border-navy-800 bg-navy-900/70 flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-xs">
                   <div className="flex items-center gap-2 text-navy-200 min-w-0">
                     <Code2 className="h-4 w-4 text-teal-400 shrink-0" />
                     <span className="truncate">
@@ -357,10 +351,10 @@ export function HomePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
             {[
-              { value: `${featuredCourses.length || 4}+`, label: 'Structured Tracks', sub: 'C, Python, Java & TS' },
-              { value: '1 Pass', label: 'Pure OTT Model', sub: 'Zero per-course purchases' },
-              { value: 'PDF', label: 'Verified Credentials', sub: 'Auto-issued on completion' },
-              { value: '100%', label: 'Local Ready', sub: 'No cloud keys required' },
+              { value: `${featuredCourses.length || 1}+`, label: 'Structured Tracks', sub: 'Hands-on engineering paths' },
+              { value: '1 Plan', label: 'Full Library Access', sub: 'Zero per-course fees' },
+              { value: 'Verified', label: 'PDF Credentials', sub: 'Public verification link' },
+              { value: 'HD', label: 'Adaptive Playback', sub: 'Resume across sessions' },
             ].map((item) => (
               <div key={item.label} className="md:border-r last:border-r-0 border-border-primary md:pr-6">
                 <p className="font-display text-2xl sm:text-3xl font-bold text-text-primary">{item.value}</p>
@@ -479,25 +473,25 @@ export function HomePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
-              Platform Architecture
+              Why MadhuTechSkill
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
-              Engineered for serious learners
+              Crafted for deliberate engineering practice
             </h2>
             <p className="text-text-muted max-w-xl mx-auto">
-              Every detail — from range-seekable playback to server-side paywalls — is built like production software.
+              Every feature exists to help you stay focused, retain deeply, and prove what you can build.
             </p>
           </Reveal>
 
-          <StaggerGrid className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {features.map((feature, index) => (
-              <StaggerItem key={index} className={feature.span}>
-                <Card className="h-full p-7 hover:border-primary-400">
-                  <div className="w-12 h-12 rounded-2xl bg-teal-100 text-primary-600 flex items-center justify-center mb-5">
+              <StaggerItem key={index} className="h-full">
+                <Card className="h-full flex flex-col p-6 sm:p-7 hover:border-primary-400">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-100 text-primary-600 flex items-center justify-center mb-5 shrink-0">
                     <feature.icon className="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <h3 className="font-display text-xl font-bold text-text-primary mb-2">{feature.title}</h3>
-                  <p className="text-text-muted text-sm leading-relaxed max-w-xl">{feature.description}</p>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-text-primary mb-2">{feature.title}</h3>
+                  <p className="text-text-muted text-sm leading-relaxed flex-1">{feature.description}</p>
                 </Card>
               </StaggerItem>
             ))}
@@ -513,7 +507,7 @@ export function HomePage() {
               Workflow
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
-              How CodeStream works
+              How MadhuTechSkill works
             </h2>
           </Reveal>
 
@@ -548,14 +542,15 @@ export function HomePage() {
             </p>
           </Reveal>
 
-          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto pt-4">
             {(plans.length > 0
               ? plans
               : [
                   {
                     id: 1,
                     name: 'Monthly All-Access',
-                    price: 19.99,
+                    price: 99,
+                    currency: 'INR',
                     interval: 'month',
                     is_popular: false,
                     description: 'Unlimited access to all courses, modules, and certificates.',
@@ -563,8 +558,9 @@ export function HomePage() {
                   },
                   {
                     id: 2,
-                    name: 'Annual Pro (Save 35%)',
-                    price: 149.99,
+                    name: 'Annual Pro (Save 16%)',
+                    price: 999,
+                    currency: 'INR',
                     interval: 'year',
                     is_popular: true,
                     description: 'Full-year unlimited access across all languages. Best value.',
@@ -572,23 +568,25 @@ export function HomePage() {
                   },
                 ]
             ).map((plan: any) => (
-              <Reveal key={plan.id || plan.name}>
+              <Reveal key={plan.id || plan.name} className="h-full">
                 <Card
                   className={cn(
-                    'relative flex flex-col p-8 h-full',
-                    plan.is_popular && 'border-2 border-primary-500 shadow-lg'
+                    'relative overflow-visible flex flex-col p-6 sm:p-8 h-full',
+                    plan.is_popular && 'border-2 border-primary-600 shadow-lg ring-1 ring-primary-500/15'
                   )}
                 >
                   {plan.is_popular && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                      <Badge variant="primary" size="lg">Most Popular</Badge>
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
+                      <Badge variant="primary" size="md" className="shadow-sm border border-primary-300/60">
+                        Most Popular
+                      </Badge>
                     </div>
                   )}
                   <div className="mb-6">
                     <h3 className="font-display text-xl font-bold text-text-primary mb-2">{plan.name}</h3>
                     <div className="flex items-baseline gap-1">
                       <span className="font-display text-4xl font-bold text-text-primary">
-                        {formatPrice(Number(plan.price))}
+                        {formatPrice(Number(plan.price), plan.currency || 'INR')}
                       </span>
                       <span className="text-text-muted">/{plan.interval === 'year' ? 'year' : 'month'}</span>
                     </div>
@@ -623,7 +621,7 @@ export function HomePage() {
           <Reveal className="text-center mb-12">
             <h2 className="font-display text-3xl font-bold text-text-primary mb-3">Trusted by Developers</h2>
             <p className="text-text-muted max-w-xl mx-auto">
-              What engineers say after switching to CodeStream.
+              What engineers say after switching to MadhuTechSkill.
             </p>
           </Reveal>
           <StaggerGrid className="grid md:grid-cols-3 gap-6">

@@ -99,7 +99,7 @@ export function OAuthCallbackPage() {
           <h2 className="text-2xl font-bold text-text-primary mb-2">Authentication Failed</h2>
           <p className="text-text-secondary mb-6">{errorMessage}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button variant="outline" onClick={() => window.location.href = '/login'}>
+            <Button variant="outline" onClick={() => navigate('/login')}>
               Try Again
             </Button>
             <Button asChild>

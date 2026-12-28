@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
+import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
 import { Mail, CheckCircle, Clock, RefreshCw } from 'lucide-react'
@@ -13,10 +16,12 @@ export function VerifyEmailPage() {
   const token = searchParams.get('token')
   const verifiedRef = useRef<string | null>(null)
 
+  const { user } = useAuthStore()
   const [isLoading, setIsLoading] = useState(false)
   const [verified, setVerified] = useState(false)
   const [error, setError] = useState('')
   const [resending, setResending] = useState(false)
+  const [resendEmail, setResendEmail] = useState(user?.email || '')
 
   useEffect(() => {
     if (token && verifiedRef.current !== token) {
@@ -45,9 +50,14 @@ export function VerifyEmailPage() {
   }
 
   const resendVerification = async () => {
+    const targetEmail = resendEmail.trim() || user?.email
+    if (!targetEmail) {
+      toast.error('Please enter your email address to resend the link')
+      return
+    }
     setResending(true)
     try {
-      await api.resendVerification()
+      await api.resendVerification(targetEmail)
       toast.success('If the email exists, a new verification link has been sent')
     } catch {
       toast.error('Failed to resend verification email')
@@ -63,7 +73,7 @@ export function VerifyEmailPage() {
           <CheckCircle className="h-8 w-8 text-success-500" />
         </div>
         <h1 className="text-2xl font-bold text-text-primary mb-2">Email Verified!</h1>
-        <p className="text-text-secondary mb-8">Your email has been successfully verified. Welcome to CodeStream!</p>
+        <p className="text-text-secondary mb-8">Your email has been successfully verified. Welcome to MadhuTechSkill!</p>
         <Button asChild size="lg">
           <Link to="/dashboard">Continue to Dashboard</Link>
         </Button>
@@ -86,12 +96,8 @@ export function VerifyEmailPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-text-primary mb-6">
-          <svg className="h-10 w-10 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>CodeStream</span>
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Verify your email</h1>
         <p className="text-text-secondary mt-2">We've sent a verification link to your email address</p>
@@ -105,30 +111,49 @@ export function VerifyEmailPage() {
           </div>
         )}
 
-        {!error && !verified && (
+        {!verified && (
           <div className="space-y-4">
-            <div className="flex items-center gap-3 p-4 bg-bg-tertiary rounded-lg">
-              <Mail className="h-6 w-6 text-primary-500" aria-hidden="true" />
-              <div>
-                <p className="font-medium text-text-primary">Check your inbox</p>
-                <p className="text-sm text-text-muted">We sent a verification link to your email. Click the link to verify your account.</p>
-              </div>
-            </div>
+            {!error && (
+              <>
+                <div className="flex items-center gap-3 p-4 bg-bg-tertiary rounded-lg">
+                  <Mail className="h-6 w-6 text-primary-500" aria-hidden="true" />
+                  <div>
+                    <p className="font-medium text-text-primary">Check your inbox</p>
+                    <p className="text-sm text-text-muted">We sent a verification link to your email. Click the link to verify your account.</p>
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-3 p-4 bg-bg-tertiary rounded-lg">
-              <Clock className="h-6 w-6 text-warning-500" aria-hidden="true" />
-              <div>
-                <p className="font-medium text-text-primary">Link expires in 24 hours</p>
-                <p className="text-sm text-text-muted">The verification link will expire after 24 hours for security.</p>
-              </div>
-            </div>
+                <div className="flex items-center gap-3 p-4 bg-bg-tertiary rounded-lg">
+                  <Clock className="h-6 w-6 text-warning-500" aria-hidden="true" />
+                  <div>
+                    <p className="font-medium text-text-primary">Link expires in 24 hours</p>
+                    <p className="text-sm text-text-muted">The verification link will expire after 24 hours for security.</p>
+                  </div>
+                </div>
+              </>
+            )}
 
-            <Button variant="outline" className="w-full" onClick={() => token && verifyEmail(token)} disabled={isLoading}>
-              <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
-              Try Verification Again
-            </Button>
+            {token && (
+              <Button variant="outline" className="w-full" onClick={() => verifyEmail(token)} disabled={isLoading}>
+                <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
+                Try Verification Again
+              </Button>
+            )}
 
-            <Button variant="ghost" className="w-full" onClick={resendVerification} disabled={resending}>
+            {!user?.email && (
+              <Input
+                label="Email Address"
+                type="email"
+                value={resendEmail}
+                onChange={(e) => setResendEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                leftIcon={<Mail className="h-5 w-5" aria-hidden="true" />}
+                disabled={resending}
+              />
+            )}
+
+            <Button variant="ghost" className="w-full" onClick={resendVerification} isLoading={resending}>
               {resending ? 'Sending...' : 'Resend Verification Email'}
             </Button>
           </div>

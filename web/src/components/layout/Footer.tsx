@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { Github, Twitter, Linkedin, Youtube } from '../ui/Icons'
+import { BrandLogo } from '../ui/BrandLogo'
 
 const footerLinks = {
   product: [
@@ -30,11 +31,11 @@ const footerLinks = {
 }
 
 const socialLinks = [
-  { name: 'GitHub', href: 'https://github.com/codestream', icon: Github },
-  { name: 'Twitter', href: 'https://twitter.com/codestream', icon: Twitter },
-  { name: 'LinkedIn', href: 'https://linkedin.com/company/codestream', icon: Linkedin },
-  { name: 'YouTube', href: 'https://youtube.com/codestream', icon: Youtube },
-  { name: 'Email', href: 'mailto:hello@codestream.io', icon: Mail },
+  { name: 'GitHub', href: 'https://github.com/madhutechskills', icon: Github },
+  { name: 'Twitter', href: 'https://twitter.com/madhutechskills', icon: Twitter },
+  { name: 'LinkedIn', href: 'https://linkedin.com/company/madhutechskills', icon: Linkedin },
+  { name: 'YouTube', href: 'https://youtube.com/@madhutechskills', icon: Youtube },
+  { name: 'Email', href: 'mailto:support@madhutechskills.com', icon: Mail },
 ]
 
 export function Footer() {
@@ -44,15 +45,11 @@ export function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
           {/* Brand */}
           <div className="col-span-2 lg:col-span-1">
-            <Link to="/" className="flex items-center gap-2 text-xl font-bold text-text-primary mb-4" aria-label="CodeStream Home">
-              <svg className="h-8 w-8 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <rect width="32" height="32" rx="8" fill="currentColor" />
-                <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span>CodeStream</span>
+            <Link to="/" className="inline-flex items-center mb-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" aria-label="MadhuTechSkill Home">
+              <BrandLogo size="md" />
             </Link>
-            <p className="text-text-muted text-sm mb-6 max-w-xs">
-              The Netflix-style subscription platform for programming education. One subscription, unlimited access to all courses.
+            <p className="text-text-muted text-sm mb-6 max-w-xs leading-relaxed">
+              Practical software engineering education built for real-world careers. One membership, full access to every track, lab, and verified credential.
             </p>
             <div className="flex gap-4">
               {socialLinks.map((social) => (
@@ -143,7 +140,7 @@ export function Footer() {
         <div className="mt-12 pt-8 border-t border-border-primary">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-sm text-text-muted">
-              © {new Date().getFullYear()} CodeStream. All rights reserved.
+              © {new Date().getFullYear()} MadhuTechSkill. All rights reserved.
             </p>
             <div className="flex items-center gap-6">
               <Link to="/privacy" className="text-sm text-text-muted hover:text-text-primary transition-colors">

@@ -3,7 +3,7 @@ import { Link, useRouter } from 'expo-router'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import { Card, Button, Input, Badge, Avatar } from '../../components/ui'
-import { User, Mail, Lock, Globe, Bell, Palette, Moon, Sun, Monitor, Save, CreditCard, Settings, LogOut, Edit, ChevronRight, AlertCircle, CheckCircle, Calendar } from 'lucide-react-native'
+import { User, Mail, Lock, Globe, Bell, Palette, Moon, Sun, Monitor, Save, CreditCard, Settings, LogOut, Edit, ChevronRight, AlertCircle, CheckCircle, Calendar, Eye, EyeOff } from 'lucide-react-native'
 import React from 'react'
 import { formatDate } from '../../lib/utils'
 import type { User as UserType } from '../../types'
@@ -40,6 +40,9 @@ export default function SettingsScreen() {
     new_password: '',
     confirm_password: '',
   })
+  const [showCurrentPassword, setShowCurrentPassword] = React.useState(false)
+  const [showNewPassword, setShowNewPassword] = React.useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
 
   const handleProfileSubmit = async () => {
     setSaving(true)
@@ -346,27 +349,48 @@ export default function SettingsScreen() {
               <Text style={styles.sectionTitle}>Change Password</Text>
               <Input
                 label="Current Password"
-                type="password"
-                secureTextEntry
+                secureTextEntry={!showCurrentPassword}
                 value={passwordData.current_password}
                 onChangeText={(text) => setPasswordData({ ...passwordData, current_password: text })}
                 placeholder="••••••••"
+                rightIcon={
+                  <TouchableOpacity
+                    onPress={() => setShowCurrentPassword(!showCurrentPassword)}
+                    accessibilityLabel={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                  >
+                    {showCurrentPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
+                  </TouchableOpacity>
+                }
               />
               <Input
                 label="New Password"
-                type="password"
-                secureTextEntry
+                secureTextEntry={!showNewPassword}
                 value={passwordData.new_password}
                 onChangeText={(text) => setPasswordData({ ...passwordData, new_password: text })}
                 placeholder="••••••••"
+                rightIcon={
+                  <TouchableOpacity
+                    onPress={() => setShowNewPassword(!showNewPassword)}
+                    accessibilityLabel={showNewPassword ? 'Hide new password' : 'Show new password'}
+                  >
+                    {showNewPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
+                  </TouchableOpacity>
+                }
               />
               <Input
                 label="Confirm New Password"
-                type="password"
-                secureTextEntry
+                secureTextEntry={!showConfirmPassword}
                 value={passwordData.confirm_password}
                 onChangeText={(text) => setPasswordData({ ...passwordData, confirm_password: text })}
                 placeholder="••••••••"
+                rightIcon={
+                  <TouchableOpacity
+                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                    accessibilityLabel={showConfirmPassword ? 'Hide confirm new password' : 'Show confirm new password'}
+                  >
+                    {showConfirmPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
+                  </TouchableOpacity>
+                }
               />
               <Button style={styles.saveButton} onPress={handlePasswordSubmit} disabled={saving}>
                 {saving ? 'Changing...' : 'Change Password'}
@@ -409,7 +433,7 @@ export default function SettingsScreen() {
                   </View>
                 </View>
                 <View style={styles.billingCardRight}>
-                  <Text style={styles.billingPrice}>$29<span style={styles.billingPeriod}>/mo</span></Text>
+                  <Text style={styles.billingPrice}>₹99<Text style={styles.billingPeriod}>/mo</Text></Text>
                 </View>
               </View>
               <View style={styles.billingActions}>

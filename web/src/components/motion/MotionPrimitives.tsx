@@ -95,13 +95,13 @@ export function KineticLift({ children, className }: { children: ReactNode; clas
   )
 }
 
-/** Smooth page mount transition */
+/** Smooth page mount transition — never hides content at opacity 0 if interrupted */
 export function PageTransition({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0.96, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.36, ease: EDITORIAL_EASE }}
+      transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
       className={className}
     >
       {children}

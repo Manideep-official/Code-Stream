@@ -62,7 +62,15 @@ function ContinueCard({ progress }: { progress: any }) {
   const courseTitle = progress.course_title || progress.lesson?.module?.course?.title || ''
   const posterUrl = progress.lesson_poster_url || progress.lesson?.poster_image_url
   const durationSeconds = progress.lesson_duration_seconds || progress.lesson?.duration_seconds || 0
+  const watchedSeconds = Number(progress.watch_time_seconds) || 0
   const pct = progress.completion_percentage || 0
+  const durationBadge = durationSeconds > 0
+    ? formatDurationShort(durationSeconds)
+    : watchedSeconds >= 60
+      ? `${formatDurationShort(watchedSeconds)} watched`
+      : watchedSeconds > 0
+        ? `${watchedSeconds}s watched`
+        : 'Resume'
 
   return (
     <Link to={`/courses/${courseSlug}/learn?lesson=${lessonId}`} className="block">
@@ -77,7 +85,7 @@ function ContinueCard({ progress }: { progress: any }) {
             <PlayCircle className="h-12 w-12 text-white" />
           </div>
           <div className="absolute bottom-2 left-2">
-            <span className="px-2 py-1 bg-navy-900/80 text-white text-xs rounded">{formatDurationShort(durationSeconds)}</span>
+            <span className="px-2 py-1 bg-navy-900/80 text-white text-xs rounded">{durationBadge}</span>
           </div>
           <div className="absolute top-2 right-2">
             <span className="px-2 py-1 bg-navy-900/80 text-white text-xs rounded">{Math.round(pct)}%</span>

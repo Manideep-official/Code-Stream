@@ -21,6 +21,7 @@ function getDeviceId(): string {
 class ApiClient {
   private client: AxiosInstance
   private isRefreshing = false
+  private refreshPromise: Promise<{ access: string; refresh?: string }> | null = null
   private failedQueue: Array<{
     resolve: (value: unknown) => void
     reject: (reason: unknown) => void
@@ -63,7 +64,9 @@ class ApiClient {
         const isAuthEndpoint =
           url.includes('/auth/token/') ||
           url.includes('/auth/register/') ||
-          url.includes('/auth/token/refresh/')
+          url.includes('/auth/token/refresh/') ||
+          url.includes('/auth/change_password/') ||
+          url.includes('/auth/delete_account/')
 
         if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
           if (this.isRefreshing) {
@@ -85,13 +88,7 @@ class ApiClient {
             const refreshToken = await this.getRefreshToken()
             if (!refreshToken) throw new Error('No refresh token')
 
-            const response = await axios.post(
-              `${API_BASE_URL}/auth/token/refresh/`,
-              { refresh: refreshToken },
-              { withCredentials: true }
-            )
-
-            const { access, refresh } = response.data
+            const { access, refresh } = await this.refreshAccessToken(refreshToken)
             await saveTokens(access, refresh || refreshToken)
 
             this.processQueue(access, null)
@@ -104,12 +101,15 @@ class ApiClient {
             this.processQueue(null, refreshError)
             await clearTokens()
             // Redirect to login only if not already on an auth page
-            if (
-              typeof window !== 'undefined' &&
-              !window.location.pathname.startsWith('/login') &&
-              !window.location.pathname.startsWith('/register') &&
-              !window.location.pathname.startsWith('/forgot-password')
-            ) {
+            const path = typeof window !== 'undefined' ? window.location.pathname : ''
+            const isAuthPage =
+              path.startsWith('/login') ||
+              path.startsWith('/register') ||
+              path.startsWith('/forgot-password') ||
+              path.startsWith('/reset-password') ||
+              path.startsWith('/verify-email') ||
+              path.startsWith('/auth/callback')
+            if (typeof window !== 'undefined' && !isAuthPage) {
               window.location.href = '/login'
             }
             return Promise.reject(refreshError)
@@ -170,8 +170,16 @@ class ApiClient {
   }
 
   async refreshAccessToken(refreshToken: string) {
-    const response = await this.client.post('/auth/token/refresh/', { refresh: refreshToken })
-    return response.data
+    if (this.refreshPromise) {
+      return this.refreshPromise
+    }
+    this.refreshPromise = axios
+      .post(`${API_BASE_URL}/auth/token/refresh/`, { refresh: refreshToken }, { withCredentials: true })
+      .then((res) => res.data)
+      .finally(() => {
+        this.refreshPromise = null
+      })
+    return this.refreshPromise
   }
 
   async getCurrentUser() {
@@ -302,12 +310,16 @@ class ApiClient {
     return response.data
   }
 
-  async updatePlaybackProgress(lessonId: number, positionSeconds: number, watchTimeDelta = 0) {
-    const response = await this.client.post('/media/playback/heartbeat/', {
+  async updatePlaybackProgress(lessonId: number, positionSeconds: number, watchTimeDelta = 0, durationSeconds?: number) {
+    const payload: Record<string, number> = {
       lesson_id: lessonId,
       position_seconds: positionSeconds,
       watch_time_delta: watchTimeDelta,
-    })
+    }
+    if (durationSeconds && durationSeconds > 0) {
+      payload.duration_seconds = Math.floor(durationSeconds)
+    }
+    const response = await this.client.post('/media/playback/heartbeat/', payload)
     return response.data
   }
 
@@ -380,8 +392,8 @@ class ApiClient {
     return response.data
   }
 
-  getCertificateDownloadUrl(certId: number) {
-    return `${API_BASE_URL}/courses/certificates/${certId}/download/`
+  getCertificateDownloadUrl(certificateId: string | number) {
+    return `${API_BASE_URL}/courses/certificates/${encodeURIComponent(String(certificateId))}/download/`
   }
 
   // Enrollment endpoints

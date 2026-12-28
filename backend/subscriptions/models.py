@@ -37,9 +37,9 @@ class SubscriptionPlan(models.Model):
         _('price'),
         max_digits=10,
         decimal_places=2,
-        help_text=_('Price in USD')
+        help_text=_('Price in INR')
     )
-    currency = models.CharField(_('currency'), max_length=3, default='USD')
+    currency = models.CharField(_('currency'), max_length=3, default='INR')
     
     # Features
     features = models.JSONField(
@@ -71,7 +71,8 @@ class SubscriptionPlan(models.Model):
         ]
     
     def __str__(self):
-        return f"{self.name} ({self.get_interval_display()}) - ${self.price}"
+        symbol = '₹' if (self.currency or '').upper() == 'INR' else '$'
+        return f"{self.name} ({self.get_interval_display()}) - {symbol}{self.price}"
 
 
 class Subscription(models.Model):

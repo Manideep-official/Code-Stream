@@ -20,13 +20,26 @@ def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
     
     if response is not None:
-        # Format the response data
+        detail = getattr(exc, 'detail', None)
+        if isinstance(detail, dict):
+            # Pull first readable message from validation error dict
+            first_key, first_val = next(iter(detail.items()), ('error', 'Validation failed'))
+            msg = str(first_val[0]) if isinstance(first_val, (list, tuple)) and first_val else str(first_val)
+            message = f"{msg}" if first_key == 'non_field_errors' else msg
+            details = response.data
+        elif isinstance(detail, list):
+            message = str(detail[0]) if detail else 'Validation failed'
+            details = response.data
+        else:
+            message = str(detail) if detail is not None else str(exc)
+            details = response.data if isinstance(response.data, (dict, list)) else None
+
         error_data = {
             'success': False,
             'error': {
                 'code': getattr(exc, 'default_code', 'error'),
-                'message': str(exc.detail) if hasattr(exc, 'detail') else str(exc),
-                'details': response.data if isinstance(response.data, dict) else None,
+                'message': message,
+                'details': details,
             }
         }
         response.data = error_data

@@ -31,6 +31,24 @@ describe('Input Component', () => {
     expect(screen.getByTestId('right-icon')).toBeInTheDocument()
   })
 
+  it('allows interactive rightIcon buttons to receive pointer events and clicks', () => {
+    const handleClick = vi.fn()
+    render(
+      <Input
+        type="password"
+        rightIcon={
+          <button type="button" onClick={handleClick} aria-label="Show password">
+            👁
+          </button>
+        }
+      />
+    )
+    const button = screen.getByRole('button', { name: 'Show password' })
+    expect(button.parentElement).not.toHaveClass('pointer-events-none')
+    fireEvent.click(button)
+    expect(handleClick).toHaveBeenCalledTimes(1)
+  })
+
   it('handles value changes', () => {
     const handleChange = vi.fn()
     render(<Input value="test" onChange={handleChange} />)

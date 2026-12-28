@@ -119,9 +119,9 @@ class LessonSerializer(serializers.ModelSerializer):
 
 
 class ModuleSerializer(serializers.ModelSerializer):
-    """Serializer for modules."""
+    """Serializer for modules (published lessons only)."""
     
-    lessons = LessonSerializer(many=True, read_only=True)
+    lessons = serializers.SerializerMethodField()
     lesson_count = serializers.IntegerField(source='get_lesson_count', read_only=True)
     duration_seconds = serializers.IntegerField(source='get_duration_seconds', read_only=True)
     
@@ -134,6 +134,10 @@ class ModuleSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
         ]
         read_only_fields = fields
+
+    def get_lessons(self, obj):
+        published_lessons = obj.lessons.filter(is_published=True).order_by('order')
+        return LessonSerializer(published_lessons, many=True, context=self.context).data
 
 
 class CourseListSerializer(serializers.ModelSerializer):
@@ -334,7 +338,7 @@ class CertificateSerializer(serializers.ModelSerializer):
         return obj.get_verification_url()
 
     def get_download_url(self, obj):
-        return f"/api/v1/courses/certificates/{obj.id}/download/"
+        return f"/api/v1/courses/certificates/{obj.certificate_id}/download/"
 
 
 class CourseEnrollmentSerializer(serializers.ModelSerializer):

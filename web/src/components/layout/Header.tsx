@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/Button'
+import { BrandLogo } from '../ui/BrandLogo'
 import { Avatar } from '../ui/Avatar'
 import {
   DropdownMenu,
@@ -40,6 +42,7 @@ const navigation = [
 
 export function Header() {
   const { user, isAuthenticated, logout } = useAuthStore()
+  const queryClient = useQueryClient()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -61,6 +64,7 @@ export function Header() {
     } catch {
       // Always clear local session even if backend token is already expired
     }
+    queryClient.clear()
     await logout()
     window.location.href = '/login'
   }
@@ -77,29 +81,10 @@ export function Header() {
           {/* Brand logo */}
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-xl font-display font-bold tracking-tight text-text-primary group"
-            aria-label="CodeStream Home"
+            className="flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg"
+            aria-label="MadhuTechSkill Home"
           >
-            <motion.svg
-              whileHover={{ rotate: -6, scale: 1.05 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-              className="h-8 w-8 text-primary-500"
-              viewBox="0 0 32 32"
-              fill="none"
-              aria-hidden="true"
-            >
-              <rect width="32" height="32" rx="9" fill="currentColor" />
-              <path
-                d="M9 12L13 16L9 20M15 20H23"
-                stroke="white"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </motion.svg>
-            <span className="hidden sm:block">
-              Code<span className="text-primary-500">Stream</span>
-            </span>
+            <BrandLogo size="md" />
           </Link>
 
           {/* Desktop Navigation */}

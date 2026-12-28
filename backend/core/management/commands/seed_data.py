@@ -61,14 +61,14 @@ class Command(BaseCommand):
             instructor.set_password('Instructor123!')
             instructor.save()
 
-        # 3. Subscription Plans
-        monthly_plan, _ = SubscriptionPlan.objects.get_or_create(
+        # 3. Subscription Plans (INR)
+        monthly_plan, _ = SubscriptionPlan.objects.update_or_create(
             stripe_price_id='price_monthly_test_001',
             defaults={
                 'name': 'Monthly All-Access',
                 'interval': SubscriptionPlan.Interval.MONTH,
-                'price': 19.99,
-                'currency': 'USD',
+                'price': 99.00,
+                'currency': 'INR',
                 'description': 'Unlimited OTT access to all courses, modules, quizzes, and certificates.',
                 'features': ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads'],
                 'is_active': True,
@@ -76,13 +76,13 @@ class Command(BaseCommand):
             }
         )
 
-        SubscriptionPlan.objects.get_or_create(
+        SubscriptionPlan.objects.update_or_create(
             stripe_price_id='price_annual_test_001',
             defaults={
-                'name': 'Annual Pro (Save 35%)',
+                'name': 'Annual Pro (Save 16%)',
                 'interval': SubscriptionPlan.Interval.YEAR,
-                'price': 149.99,
-                'currency': 'USD',
+                'price': 999.00,
+                'currency': 'INR',
                 'description': 'Full-year unlimited access across all languages. Best value.',
                 'features': ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads', 'priority_support'],
                 'is_active': True,

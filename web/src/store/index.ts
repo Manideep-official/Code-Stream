@@ -66,7 +66,14 @@ export const useAuthStore = create<AuthState>()(
 
       hydrate: () => {
         const token = getMemoryAccessToken()
-        set({ accessToken: token, isLoading: false })
+        // Keep isLoading true when no in-memory access token exists yet so
+        // ProtectedRoute waits for AuthProvider to refresh the session from
+        // localStorage instead of prematurely redirecting to /login on reload.
+        if (token) {
+          set({ accessToken: token, isAuthenticated: true, isLoading: false })
+        } else {
+          set({ accessToken: null, isLoading: true })
+        }
       },
     }),
     {

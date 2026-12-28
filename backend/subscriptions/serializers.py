@@ -2,10 +2,25 @@
 Serializers for Subscriptions app.
 """
 
+from urllib.parse import urlparse
+from django.conf import settings
 from rest_framework import serializers
 from django.utils.translation import gettext_lazy as _
 
 from .models import SubscriptionPlan, Subscription, SubscriptionEvent
+
+
+def _validate_frontend_url(value: str) -> str:
+    """Restrict checkout/portal redirect URLs to the configured FRONTEND_URL origin."""
+    parsed = urlparse(value)
+    allowed = urlparse(settings.FRONTEND_URL)
+    if (
+        parsed.scheme not in ('http', 'https')
+        or parsed.netloc.lower() != allowed.netloc.lower()
+        or parsed.scheme != allowed.scheme
+    ):
+        raise serializers.ValidationError(_('Redirect URL must match the application origin.'))
+    return value
 
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
@@ -80,6 +95,12 @@ class CreateCheckoutSessionSerializer(serializers.Serializer):
             raise serializers.ValidationError(_('Invalid or inactive plan'))
         return value
 
+    def validate_success_url(self, value):
+        return _validate_frontend_url(value)
+
+    def validate_cancel_url(self, value):
+        return _validate_frontend_url(value)
+
 
 class CheckoutSessionResponseSerializer(serializers.Serializer):
     """Response serializer for checkout session."""
@@ -92,6 +113,9 @@ class CustomerPortalSerializer(serializers.Serializer):
     """Serializer for Stripe customer portal session."""
     
     return_url = serializers.URLField(required=False)
+
+    def validate_return_url(self, value):
+        return _validate_frontend_url(value)
 
 
 class SubscriptionEventSerializer(serializers.ModelSerializer):

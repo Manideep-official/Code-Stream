@@ -79,6 +79,30 @@ describe('Auth Store', () => {
     expect(state.accessToken).toBeNull()
     expect(state.isAuthenticated).toBe(false)
   })
+
+  it('keeps isLoading true during hydrate when no in-memory token exists yet', async () => {
+    await useAuthStore.getState().logout()
+    useAuthStore.setState({ isLoading: false, isAuthenticated: false })
+
+    useAuthStore.getState().hydrate()
+
+    const state = useAuthStore.getState()
+    expect(state.accessToken).toBeNull()
+    expect(state.isLoading).toBe(true)
+  })
+
+  it('marks authenticated and done loading during hydrate when in-memory token exists', () => {
+    const mockUser = { id: 1, email: 'test@example.com', first_name: 'Test' }
+    useAuthStore.getState().login(mockUser, 'live-access-token')
+    useAuthStore.setState({ isLoading: true, isAuthenticated: false })
+
+    useAuthStore.getState().hydrate()
+
+    const state = useAuthStore.getState()
+    expect(state.accessToken).toBe('live-access-token')
+    expect(state.isAuthenticated).toBe(true)
+    expect(state.isLoading).toBe(false)
+  })
 })
 
 describe('UI Store', () => {

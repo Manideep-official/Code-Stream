@@ -22,6 +22,8 @@ import {
   HelpCircle,
   Lock,
   Award,
+  Menu,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { formatDuration, formatDurationShort, cn } from '../../lib/utils'
 import toast from 'react-hot-toast'
@@ -74,6 +76,7 @@ export function CoursePlayerPage() {
 
   const {
     currentTime,
+    duration,
     setCurrentLesson,
     setPlaying,
     setCurrentTime,
@@ -87,6 +90,7 @@ export function CoursePlayerPage() {
   const {
     completedLessons,
     markLessonComplete,
+    setCurrentCourse,
     setCurrentLesson: setSidebarLesson,
     toggleModule,
   } = useCoursePlayerStore()
@@ -96,7 +100,7 @@ export function CoursePlayerPage() {
   const [currentLesson, setCurrentLessonState] = useState<Lesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [streamError, setStreamError] = useState<string | null>(null)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
   const [markingComplete, setMarkingComplete] = useState(false)
 
   // Quiz state
@@ -129,6 +133,7 @@ export function CoursePlayerPage() {
         ])
         const resolvedCourse = courseRes?.data || (courseRes?.id ? courseRes : null)
         const resolvedModules = curriculumRes?.data || resolvedCourse?.modules || []
+        setCurrentCourse(slug)
         setCourse(resolvedCourse)
         setModules(resolvedModules)
 
@@ -152,10 +157,14 @@ export function CoursePlayerPage() {
     const sendHeartbeat = async () => {
       if (playerRef.current && !playerRef.current.paused()) {
         const position = Math.floor(playerRef.current.currentTime() || 0)
+        const realDuration = Math.floor(playerRef.current.duration() || 0)
         const delta = Math.min(Math.floor((Date.now() - lastHeartbeatTime.current) / 1000), 15)
         lastHeartbeatTime.current = Date.now()
         try {
-          await api.updatePlaybackProgress(lessonId, position, delta)
+          await api.updatePlaybackProgress(lessonId, position, delta, realDuration)
+          queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
+          queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
+          queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
         } catch {
           // Ignore intermittent network errors
         }
@@ -163,13 +172,15 @@ export function CoursePlayerPage() {
     }
 
     heartbeatRef.current = setInterval(sendHeartbeat, 10000)
-  }, [])
+  }, [queryClient])
 
   const handleLessonEnded = useCallback(async (lessonId: number) => {
     try {
       await api.markLessonComplete(lessonId)
       markLessonComplete(lessonId)
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
       queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
       toast.success('Lesson completed!')
     } catch {
@@ -187,7 +198,7 @@ export function CoursePlayerPage() {
       }
 
       const videoEl = document.createElement('video-js')
-      videoEl.className = 'vjs-big-play-centered vjs-16-9 select-none'
+      videoEl.className = 'vjs-big-play-centered vjs-fill select-none'
       videoEl.setAttribute('controls', 'true')
       videoEl.setAttribute('controlsList', 'nodownload')
       videoEl.setAttribute('preload', 'metadata')
@@ -206,7 +217,20 @@ export function CoursePlayerPage() {
         sources: [{ src, type: resolvedType }],
         playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
         responsive: true,
-        fluid: true,
+        fill: true,
+        controlBar: {
+          children: [
+            'playToggle',
+            'volumePanel',
+            'currentTimeDisplay',
+            'timeDivider',
+            'durationDisplay',
+            'progressControl',
+            'playbackRateMenuButton',
+            'pictureInPictureToggle',
+            'fullscreenToggle',
+          ],
+        },
       })
 
       playerRef.current = player
@@ -220,10 +244,44 @@ export function CoursePlayerPage() {
           player.playbackRate(defaultPlaybackSpeed)
         }
       })
-      player.on('loadedmetadata', () => setDuration(player.duration() || 0))
+      player.on('loadedmetadata', () => {
+        const realDuration = player.duration() || 0
+        setDuration(realDuration)
+        if (realDuration > 0) {
+          const floored = Math.floor(realDuration)
+          setModules((prev) =>
+            prev.map((m) => ({
+              ...m,
+              lessons: (m.lessons || []).map((l: any) =>
+                l.id === lessonId ? { ...l, duration_seconds: floored } : l
+              ),
+            }))
+          )
+        }
+      })
       player.on('timeupdate', () => setCurrentTime(player.currentTime() || 0))
-      player.on('play', () => setPlaying(true))
-      player.on('pause', () => setPlaying(false))
+      player.on('play', () => {
+        lastHeartbeatTime.current = Date.now()
+        setPlaying(true)
+      })
+      player.on('pause', () => {
+        setPlaying(false)
+        const position = Math.floor(player.currentTime() || 0)
+        const realDuration = Math.floor(player.duration() || 0)
+        const elapsed = lastHeartbeatTime.current
+          ? Math.min(Math.floor((Date.now() - lastHeartbeatTime.current) / 1000), 15)
+          : 0
+        lastHeartbeatTime.current = Date.now()
+        if (elapsed > 0 || position > 0) {
+          api.updatePlaybackProgress(lessonId, position, elapsed, realDuration)
+            .then(() => {
+              queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
+              queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
+              queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+            })
+            .catch(() => {})
+        }
+      })
       player.on('ended', () => {
         handleLessonEnded(lessonId)
         if (autoplayEnabled) {
@@ -234,7 +292,7 @@ export function CoursePlayerPage() {
         }
       })
       player.on('ratechange', () => setPlaybackRate(player.playbackRate() || 1))
-      player.on('volumechange', () => setVolume(player.volume() || 1))
+      player.on('volumechange', () => setVolume(player.muted() ? 0 : (player.volume() ?? 1)))
       player.on('fullscreenchange', () => setFullscreen(!!player.isFullscreen()))
       player.on('enterpictureinpicture', () => setPiP(true))
       player.on('leavepictureinpicture', () => setPiP(false))
@@ -259,6 +317,8 @@ export function CoursePlayerPage() {
 
       setCurrentLessonState(lesson)
       setCurrentLesson(lesson.id)
+      setCurrentTime(0)
+      setDuration(0)
       setSidebarLesson(lesson.id)
       setStreamError(null)
       setQuizData(null)
@@ -336,6 +396,8 @@ export function CoursePlayerPage() {
         prev ? { ...prev, progress: { ...(prev.progress || { last_position_seconds: 0 }), completed: true, completion_percentage: 100 } } : prev
       )
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
       queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
       toast.success('Lesson marked as completed!')
     } catch {
@@ -349,6 +411,7 @@ export function CoursePlayerPage() {
     if (!currentLesson?.quiz_id) return
     setQuizLoading(true)
     setQuizResult(null)
+    setQuizAnswers({})
     try {
       const res = await api.startQuizAttempt(currentLesson.quiz_id)
       if (res.success && res.data?.quiz) {
@@ -450,6 +513,7 @@ export function CoursePlayerPage() {
   const totalLessons = allLessons.length
   const completedCount = allLessons.filter((l) => l.progress?.completed || completedLessons.has(l.id)).length
   const isCurrentLessonDone = currentLesson ? completedLessons.has(currentLesson.id) || !!currentLesson.progress?.completed : false
+  const effectiveDuration = duration > 0 ? duration : (currentLesson?.duration_seconds || 0)
 
   return (
     <MainLayout showHeader={false} showFooter={false}>
@@ -488,18 +552,39 @@ export function CoursePlayerPage() {
 
         {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Desktop & Mobile Player Header Bar */}
-          <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-primary bg-bg-card sticky top-0 z-20 shadow-sm">
-            <div className="flex items-center gap-3 min-w-0">
-              <Button variant="ghost" size="sm" asChild>
+          {/* Desktop & Mobile Player Header Bar — matches h-16 sidebar header */}
+          <div className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 h-16 border-b border-border-primary bg-bg-card sticky top-0 z-20 shadow-sm shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {!sidebarOpen && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden lg:inline-flex shrink-0 h-9 w-9"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Open curriculum sidebar"
+                >
+                  <PanelLeftOpen className="h-5 w-5" />
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden shrink-0 h-9 w-9"
+                onClick={() => setSidebarOpen((open) => !open)}
+                aria-label="Toggle curriculum sidebar"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+              <Button variant="ghost" size="sm" asChild className="shrink-0 px-2 sm:px-3">
                 <Link to={`/courses/${slug}`} className="gap-1.5">
-                  <ArrowLeft className="h-4 w-4" /> Back to Course
+                  <ArrowLeft className="h-4 w-4" />
+                  <span className="hidden sm:inline">Back to Course</span>
                 </Link>
               </Button>
-              <span className="text-border-secondary">|</span>
-              <h1 className="font-bold text-navy-900 truncate">{course.title}</h1>
+              <span className="hidden sm:inline text-border-secondary">|</span>
+              <h1 className="font-bold text-sm sm:text-base text-navy-900 truncate">{course.title}</h1>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
               {currentLesson && (
                 <Button
                   size="sm"
@@ -509,62 +594,69 @@ export function CoursePlayerPage() {
                   disabled={isCurrentLessonDone}
                 >
                   <CheckCircle className="h-4 w-4" />
-                  {isCurrentLessonDone ? 'Completed' : 'Mark Completed'}
+                  <span className="hidden sm:inline">
+                    {isCurrentLessonDone ? 'Completed' : 'Mark Completed'}
+                  </span>
                 </Button>
               )}
               {!canAccessPaid && (
-                <Button size="sm" variant="outline" asChild>
+                <Button size="sm" variant="outline" asChild className="hidden md:inline-flex">
                   <Link to="/pricing">Unlock Full Library</Link>
                 </Button>
               )}
             </div>
           </div>
 
-          {/* Video Player Area */}
-          <div className="relative w-full aspect-video max-h-[540px] bg-navy-950">
-            {!currentLesson ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
-                <Lock className="h-12 w-12 text-primary-400 mb-3" />
-                <h2 className="text-xl font-bold mb-2">Subscription Required</h2>
-                <p className="text-sm text-[#d3e0ec] max-w-md mb-4">
-                  Unlock all lessons across every programming track with a single all-access subscription.
-                </p>
-                <Button asChild><Link to="/pricing">View Plans</Link></Button>
-              </div>
-            ) : (
-              <div ref={videoContainerRef} className="w-full h-full" />
-            )}
+          {/* Video Player Area — centered 16:9 box, strictly clipped */}
+          <div className="relative z-0 w-full bg-navy-950 flex items-center justify-center shrink-0 overflow-hidden">
+            <div className="relative w-full aspect-video max-h-[65vh] overflow-hidden">
+              {!currentLesson ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
+                  <Lock className="h-12 w-12 text-primary-400 mb-3" />
+                  <h2 className="text-xl font-bold mb-2">Subscription Required</h2>
+                  <p className="text-sm text-[#d3e0ec] max-w-md mb-4">
+                    Unlock all lessons across every programming track with a single all-access subscription.
+                  </p>
+                  <Button asChild><Link to="/pricing">View Plans</Link></Button>
+                </div>
+              ) : (
+                <div ref={videoContainerRef} className="absolute inset-0 w-full h-full" />
+              )}
 
-            {streamError && currentLesson && (
-              <div className="absolute inset-0 flex items-center justify-center bg-navy-900/90 p-4">
-                <Card className="max-w-md w-full text-center p-6">
-                  <p className="text-navy-900 font-semibold mb-2">Lesson Stream Notice</p>
-                  <p className="text-text-muted text-sm mb-4">{streamError}</p>
-                  <Button onClick={() => loadLesson(currentLesson)} size="sm">Retry Stream</Button>
-                </Card>
-              </div>
-            )}
+              {streamError && currentLesson && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-navy-900/90 p-4">
+                  <Card className="max-w-md w-full text-center p-6">
+                    <p className="text-navy-900 font-semibold mb-2">Lesson Stream Notice</p>
+                    <p className="text-text-muted text-sm mb-4">{streamError}</p>
+                    <Button onClick={() => loadLesson(currentLesson)} size="sm">Retry Stream</Button>
+                  </Card>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Lesson Details, Code, Resources & Interactive Quiz */}
-          <div className="flex-1 flex flex-col lg:flex-row min-h-0 bg-bg-secondary">
-            <div className="flex-1 p-6 lg:p-8 overflow-y-auto">
-              <div className="mb-6 bg-bg-card p-6 rounded-2xl border border-border-primary">
-                <div className="flex flex-wrap items-center gap-2 mb-2">
-                  {currentLesson?.is_preview && <Badge variant="primary" size="sm">Free Preview</Badge>}
-                  {isCurrentLessonDone && <Badge variant="success" size="sm">Completed</Badge>}
+          {/* Lesson Details, Code, Resources, Quiz & Progress — unified aligned grid */}
+          <div className="flex-1 bg-bg-secondary p-4 sm:p-6 lg:p-8 min-w-0">
+            <div className="max-w-6xl mx-auto grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+              <div className="min-w-0 space-y-6">
+                <div className="bg-bg-card p-5 sm:p-6 rounded-2xl border border-border-primary">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    {currentLesson?.is_preview && <Badge variant="primary" size="sm">Free Preview</Badge>}
+                    {isCurrentLessonDone && <Badge variant="success" size="sm">Completed</Badge>}
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900 leading-snug break-words">
+                    {currentLesson?.title || 'Select a lesson'}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-sm text-text-muted">
+                    <span>{currentLesson?.module_title || `Module ${currentLesson?.module?.order ?? 1}`}</span>
+                    <span aria-hidden="true">•</span>
+                    <span className="tabular-nums font-medium">{formatDuration(effectiveDuration)}</span>
+                  </div>
                 </div>
-                <h2 className="text-2xl font-extrabold text-navy-900">{currentLesson?.title || 'Select a lesson'}</h2>
-                <div className="flex items-center gap-4 mt-2 text-sm text-text-muted">
-                  <span>{currentLesson?.module_title || `Module ${currentLesson?.module?.order ?? 1}`}</span>
-                  <span>•</span>
-                  <span>{formatDurationShort(currentLesson?.duration_seconds || 0)}</span>
-                </div>
-              </div>
 
-              <Card className="p-6">
-                <Tabs defaultValue="notes" className="w-full">
-                  <TabsList className="grid w-full grid-cols-4 max-w-xl">
+                <Card className="p-4 sm:p-6">
+                  <Tabs defaultValue="notes" className="w-full">
+                    <TabsList className="grid w-full grid-cols-4 sm:max-w-xl">
                     <TabsTrigger value="notes">Notes</TabsTrigger>
                     <TabsTrigger value="code">Code</TabsTrigger>
                     <TabsTrigger value="resources">Resources</TabsTrigger>
@@ -706,8 +798,8 @@ export function CoursePlayerPage() {
               </Card>
             </div>
 
-            {/* Right Progress Sidebar */}
-            <div className="lg:w-80 border-l border-border-primary bg-bg-card p-6 space-y-4">
+              {/* Right Progress Sidebar — aligned cleanly on same grid */}
+              <div className="space-y-4 min-w-0">
               <Card className="p-4">
                 <h3 className="font-bold text-navy-900 mb-3 text-sm">Course Completion</h3>
                 <div className="flex justify-between text-xs mb-1.5">
@@ -726,13 +818,17 @@ export function CoursePlayerPage() {
                 <h3 className="font-bold text-navy-900 mb-3 text-sm">Session Playback</h3>
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between">
+                    <span className="text-text-muted">Total Length</span>
+                    <span className="font-semibold text-navy-900 tabular-nums">{formatDuration(effectiveDuration)}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span className="text-text-muted">Watched</span>
-                    <span className="font-semibold text-navy-900">{formatDuration(currentTime)}</span>
+                    <span className="font-semibold text-navy-900 tabular-nums">{formatDuration(currentTime)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-text-muted">Remaining</span>
-                    <span className="font-semibold text-navy-900">
-                      {formatDuration(Math.max(0, (currentLesson?.duration_seconds || 0) - currentTime))}
+                    <span className="font-semibold text-navy-900 tabular-nums">
+                      {formatDuration(Math.max(0, effectiveDuration - currentTime))}
                     </span>
                   </div>
                 </div>
@@ -753,8 +849,8 @@ export function CoursePlayerPage() {
                       >
                         <PlayCircle className="h-5 w-5 flex-shrink-0 text-primary-600" />
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-xs truncate">{next.title}</p>
-                          <p className="text-[11px] text-text-muted">{formatDurationShort(next.duration_seconds)}</p>
+                          <p className="font-semibold text-xs leading-snug line-clamp-2 break-words">{next.title}</p>
+                          <p className="text-[11px] text-text-muted tabular-nums">{formatDurationShort(next.duration_seconds)}</p>
                         </div>
                         <ChevronRight className="h-4 w-4 ml-auto flex-shrink-0" />
                       </Button>
@@ -763,6 +859,7 @@ export function CoursePlayerPage() {
                   return <p className="text-text-muted text-xs">You're on the final lesson of this course!</p>
                 })()}
               </Card>
+            </div>
             </div>
           </div>
         </div>

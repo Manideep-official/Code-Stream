@@ -32,12 +32,30 @@ export function ProgressPage() {
   const progressList = progressData?.data || progressData?.results || (Array.isArray(progressData) ? progressData : [])
   const certificates = certificatesData?.data || certificatesData?.results || (Array.isArray(certificatesData) ? certificatesData : [])
 
+  const activeCourseSlugs = new Set<string>(
+    progressList
+      .filter((p: any) => !p.completed && ((p.watch_time_seconds || 0) > 0 || (p.last_position_seconds || 0) > 0))
+      .map((p: any) => p.course_slug)
+      .filter(Boolean)
+  )
   const totalCourses = enrollments.length
   const completedCourses = enrollments.filter((e: any) => e.completion_percentage === 100).length
-  const inProgressCourses = enrollments.filter((e: any) => e.completion_percentage > 0 && e.completion_percentage < 100).length
+  const inProgressCourses = enrollments.filter(
+    (e: any) =>
+      (e.completion_percentage > 0 && e.completion_percentage < 100) ||
+      (e.completion_percentage === 0 && activeCourseSlugs.has(e.course?.slug))
+  ).length
   const totalLessons = enrollments.reduce((acc: number, e: any) => acc + (e.total_lessons || 0), 0)
   const completedLessons = enrollments.reduce((acc: number, e: any) => acc + (e.lessons_completed || 0), 0)
-  const totalWatchSeconds = progressList.reduce((acc: number, p: any) => acc + (p.watch_time_seconds || 0), 0)
+  const totalWatchSeconds = progressList.reduce((acc: number, p: any) => acc + (Number(p.watch_time_seconds) || 0), 0)
+  const formattedWatchTime = (() => {
+    if (totalWatchSeconds <= 0) return '0m'
+    const hours = Math.floor(totalWatchSeconds / 3600)
+    const minutes = Math.floor((totalWatchSeconds % 3600) / 60)
+    if (hours > 0) return `${hours}h ${minutes}m`
+    if (minutes > 0) return `${minutes}m`
+    return `${Math.max(1, Math.floor(totalWatchSeconds))}s`
+  })()
 
   return (
     <DashboardLayout>
@@ -52,7 +70,7 @@ export function ProgressPage() {
           <StatCard label="Enrolled Courses" value={totalCourses} icon={BookOpen} color="text-primary-600" />
           <StatCard label="Completed Courses" value={completedCourses} icon={CheckCircle} color="text-success-500" />
           <StatCard label="Lessons Done" value={`${completedLessons}/${totalLessons}`} icon={Activity} color="text-warning-500" />
-          <StatCard label="Watch Time" value={formatDurationShort(totalWatchSeconds) || '0m'} icon={Clock} color="text-navy-900" />
+          <StatCard label="Watch Time" value={formattedWatchTime} icon={Clock} color="text-navy-900" />
         </div>
 
         <Tabs defaultValue="courses" className="w-full">

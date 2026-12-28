@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -16,11 +16,10 @@ const levels = ['Beginner', 'Intermediate', 'Advanced']
 
 export function CourseCatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [search, setSearch] = useState(searchParams.get('search') || '')
-  const [selectedLanguage, setSelectedLanguage] = useState(searchParams.get('language') || '')
-  const [selectedLevel, setSelectedLevel] = useState(searchParams.get('level') || '')
+  const search = searchParams.get('search') || ''
+  const selectedLanguage = searchParams.get('language') || ''
+  const selectedLevel = searchParams.get('level') || ''
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-
   const [page, setPage] = useState(1)
 
   const params = {
@@ -37,18 +36,22 @@ export function CourseCatalogPage() {
     placeholderData: (previousData) => previousData,
   })
 
-  const updateFilters = () => {
-    const newParams = new URLSearchParams()
-    if (search) newParams.set('search', search)
-    if (selectedLanguage) newParams.set('language', selectedLanguage)
-    if (selectedLevel) newParams.set('level', selectedLevel)
-    setSearchParams(newParams)
+  const updateFilter = (key: 'search' | 'language' | 'level', value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setPage(1)
+    setSearchParams(next, { replace: true })
   }
 
-  useEffect(() => {
+  const clearAllFilters = () => {
     setPage(1)
-    updateFilters()
-  }, [search, selectedLanguage, selectedLevel])
+    setSearchParams(new URLSearchParams(), { replace: true })
+  }
+
+  const setSearch = (value: string) => updateFilter('search', value)
+  const setSelectedLanguage = (value: string) => updateFilter('language', value)
+  const setSelectedLevel = (value: string) => updateFilter('level', value)
 
   const courses: any[] = data?.results || data?.data || (Array.isArray(data) ? data : [])
   const totalCount = data?.count || 0
@@ -59,7 +62,9 @@ export function CourseCatalogPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-2">Course Catalog</h1>
-          <p className="text-text-secondary">Explore {totalCount} courses across 15+ programming languages and technologies</p>
+          <p className="text-text-secondary">
+            Explore {totalCount} structured {totalCount === 1 ? 'track' : 'tracks'} with hands-on lessons, labs, and assessments
+          </p>
         </div>
 
         {/* Filters */}
@@ -139,21 +144,27 @@ export function CourseCatalogPage() {
           {(selectedLanguage || selectedLevel || search) && (
             <div className="mt-4 flex flex-wrap gap-2">
               {search && (
-                <Badge variant="outline" onClick={() => setSearch('')} className="cursor-pointer">
-                  Search: {search} <span className="ml-1">×</span>
-                </Badge>
+                <button type="button" onClick={() => setSearch('')} className="focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-full">
+                  <Badge variant="outline" className="cursor-pointer">
+                    Search: {search} <span className="ml-1" aria-hidden="true">×</span>
+                  </Badge>
+                </button>
               )}
               {selectedLanguage && (
-                <Badge variant="primary" onClick={() => setSelectedLanguage('')} className="cursor-pointer">
-                  {selectedLanguage} <span className="ml-1">×</span>
-                </Badge>
+                <button type="button" onClick={() => setSelectedLanguage('')} className="focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-full">
+                  <Badge variant="primary" className="cursor-pointer">
+                    {selectedLanguage} <span className="ml-1" aria-hidden="true">×</span>
+                  </Badge>
+                </button>
               )}
               {selectedLevel && (
-                <Badge variant="outline" onClick={() => setSelectedLevel('')} className="cursor-pointer">
-                  {selectedLevel} <span className="ml-1">×</span>
-                </Badge>
+                <button type="button" onClick={() => setSelectedLevel('')} className="focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-full">
+                  <Badge variant="outline" className="cursor-pointer">
+                    {selectedLevel} <span className="ml-1" aria-hidden="true">×</span>
+                  </Badge>
+                </button>
               )}
-              <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setSelectedLanguage(''); setSelectedLevel(''); }}>
+              <Button variant="ghost" size="sm" onClick={clearAllFilters}>
                 Clear all
               </Button>
             </div>
@@ -176,7 +187,7 @@ export function CourseCatalogPage() {
             <BookOpen className="h-16 w-16 mx-auto text-text-muted mb-4" />
             <h3 className="text-xl font-semibold text-text-primary mb-2">No courses found</h3>
             <p className="text-text-secondary mb-4">Try adjusting your filters or search terms</p>
-            <Button variant="outline" onClick={() => { setSearch(''); setSelectedLanguage(''); setSelectedLevel(''); }}>
+            <Button variant="outline" onClick={clearAllFilters}>
               Clear Filters
             </Button>
           </div>
@@ -242,7 +253,7 @@ function CourseCard({ course }: { course: any }) {
           <div className="absolute bottom-2 left-2">
             <Badge variant="ghost" className="bg-black/70 text-white">
               <PlayCircle className="h-3 w-3" />
-              {formatDurationShort(course.total_duration_seconds || 0)}
+              {course.duration_display || formatDurationShort(course.total_duration_seconds || 0)}
             </Badge>
           </div>
         </div>
@@ -278,7 +289,7 @@ function CourseCard({ course }: { course: any }) {
 
 function CourseListItem({ course }: { course: any }) {
   return (
-    <Card className="flex flex-row gap-6 p-4 hover:border-primary-500/50 transition-all">
+    <Card className="group flex flex-row gap-6 p-4 hover:border-primary-500/50 transition-all">
       <Link to={`/courses/${course.slug}`} className="block relative w-48 h-27 flex-shrink-0 rounded-lg overflow-hidden bg-bg-tertiary">
         {course.thumbnail_url ? (
           <img src={course.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />

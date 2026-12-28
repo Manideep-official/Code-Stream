@@ -13,7 +13,6 @@ export default function LoginScreen() {
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [showPassword, setShowPassword] = React.useState(false)
-  const [rememberMe, setRememberMe] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
 
@@ -75,7 +74,7 @@ export default function LoginScreen() {
           <View style={styles.form}>
             <Input
               label="Email"
-              type="email"
+              keyboardType="email-address"
               value={email}
               onChangeText={setEmail}
               error={errors.email}
@@ -89,14 +88,17 @@ export default function LoginScreen() {
             <View style={styles.passwordContainer}>
               <Input
                 label="Password"
-                type={showPassword ? 'text' : 'password'}
+                secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
                 error={errors.password}
                 placeholder="••••••••"
                 leftIcon={<Lock color="#64748b" size={20} />}
                 rightIcon={
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
                     {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
                   </TouchableOpacity>
                 }
@@ -105,15 +107,6 @@ export default function LoginScreen() {
               />
               <TouchableOpacity onPress={() => router.push('/auth/forgot-password')} style={styles.forgotPassword}>
                 <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.rememberMe}>
-              <TouchableOpacity onPress={() => setRememberMe(!rememberMe)} style={styles.checkboxContainer}>
-                <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                  {rememberMe && <CheckCircle color="white" size={16} />}
-                </View>
-                <Text style={styles.checkboxLabel}>Remember me</Text>
               </TouchableOpacity>
             </View>
 

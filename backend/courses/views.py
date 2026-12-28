@@ -157,7 +157,10 @@ class ModuleViewSet(viewsets.ReadOnlyModelViewSet):
         qs = Module.objects.filter(course__is_published=True)
         course_id = self.request.query_params.get('course')
         if course_id:
-            qs = qs.filter(course_id=course_id)
+            try:
+                qs = qs.filter(course_id=int(course_id))
+            except (TypeError, ValueError):
+                return qs.none()
         return qs
 
 
@@ -178,7 +181,10 @@ class LessonViewSet(viewsets.ReadOnlyModelViewSet):
         ).select_related('module', 'module__course')
         module_id = self.request.query_params.get('module')
         if module_id:
-            qs = qs.filter(module_id=module_id)
+            try:
+                qs = qs.filter(module_id=int(module_id))
+            except (TypeError, ValueError):
+                return qs.none()
         return qs
 
     @action(
@@ -247,8 +253,14 @@ class LessonViewSet(viewsets.ReadOnlyModelViewSet):
     def progress(self, request, pk=None):
         """Update playback progress."""
         lesson = self.get_object()
-        position = max(0, int(request.data.get('position_seconds', 0) or 0))
-        watch_time_delta = min(max(0, int(request.data.get('watch_time_delta', 0) or 0)), 30)
+        try:
+            position = max(0, int(float(request.data.get('position_seconds', 0) or 0)))
+            watch_time_delta = min(max(0, int(float(request.data.get('watch_time_delta', 0) or 0))), 30)
+        except (TypeError, ValueError):
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_input', 'message': 'position_seconds and watch_time_delta must be numbers'},
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         progress, _ = UserProgress.objects.get_or_create(
             user=request.user,
@@ -276,7 +288,10 @@ class LessonResourceViewSet(viewsets.ReadOnlyModelViewSet):
         ).select_related('lesson', 'lesson__module', 'lesson__module__course')
         lesson_id = self.request.query_params.get('lesson')
         if lesson_id:
-            qs = qs.filter(lesson_id=lesson_id)
+            try:
+                qs = qs.filter(lesson_id=int(lesson_id))
+            except (TypeError, ValueError):
+                return qs.none()
         return qs
 
     def get_permissions(self):
@@ -404,7 +419,18 @@ class QuizViewSet(viewsets.ReadOnlyModelViewSet):
                 'error': {'code': 'subscription_required', 'message': 'Active subscription required for this quiz'}
             }, status=status.HTTP_403_FORBIDDEN)
 
-        attempt = quiz.attempts.filter(user=request.user, completed_at__isnull=True).first()
+        attempt_id = request.data.get('attempt_id')
+        attempts_qs = quiz.attempts.filter(user=request.user, completed_at__isnull=True)
+        if attempt_id is not None:
+            try:
+                attempt = attempts_qs.filter(id=int(attempt_id)).first()
+            except (TypeError, ValueError):
+                return Response({
+                    'success': False,
+                    'error': {'code': 'invalid_attempt', 'message': 'Invalid attempt_id'}
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            attempt = attempts_qs.first()
         if not attempt:
             return Response({
                 'success': False,
@@ -496,9 +522,11 @@ class UserProgressViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['get'])
     def continue_watching(self, request):
         """Get lessons user was recently watching."""
+        from django.db.models import Q
         progress = self.get_queryset().filter(
             completed=False,
-            last_position_seconds__gt=0
+        ).filter(
+            Q(last_position_seconds__gt=0) | Q(watch_time_seconds__gt=0)
         ).order_by('-last_accessed_at')[:5]
 
         serializer = self.get_serializer(progress, many=True)
@@ -520,13 +548,15 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['get'], permission_classes=[permissions.AllowAny])
     def download(self, request, pk=None):
-        """Download a freshly generated PDF certificate for an unrevoked certificate."""
+        """Download a freshly generated PDF certificate using its random certificate_id."""
         from django.http import HttpResponse
         from .pdf import generate_certificate_pdf
 
-        try:
-            certificate = Certificate.objects.select_related('user', 'course').get(id=pk, is_revoked=False)
-        except Certificate.DoesNotExist:
+        certificate = Certificate.objects.select_related('user', 'course').filter(
+            certificate_id=str(pk),
+            is_revoked=False,
+        ).first()
+        if not certificate:
             return Response({
                 'success': False,
                 'error': {'code': 'not_found', 'message': 'Certificate not found or revoked'}
@@ -534,7 +564,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
         pdf_bytes = generate_certificate_pdf(
             certificate_id=certificate.certificate_id,
-            user_name=certificate.user.get_full_name() or certificate.user.email,
+            user_name=certificate.user.get_full_name() or 'MadhuTechSkill Learner',
             course_title=certificate.course.title,
             issued_at=certificate.issued_at,
             final_score=certificate.final_score,
@@ -546,7 +576,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def verify(self, request):
-        """Verify a certificate by ID."""
+        """Verify a certificate by its random certificate_id."""
         cert_id = request.query_params.get('certificate_id')
         if not cert_id:
             return Response({
@@ -562,13 +592,13 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
                     'id': certificate.id,
                     'valid': True,
                     'certificate_id': certificate.certificate_id,
-                    'user_name': certificate.user.get_full_name() or certificate.user.email,
+                    'user_name': certificate.user.get_full_name() or 'MadhuTechSkill Learner',
                     'course_title': certificate.course.title,
                     'course_slug': certificate.course.slug,
                     'issued_at': certificate.issued_at,
                     'final_score': certificate.final_score,
                     'verification_url': certificate.get_verification_url(),
-                    'download_url': f"/api/v1/courses/certificates/{certificate.id}/download/",
+                    'download_url': f"/api/v1/courses/certificates/{certificate.certificate_id}/download/",
                 }
             })
         except Certificate.DoesNotExist:

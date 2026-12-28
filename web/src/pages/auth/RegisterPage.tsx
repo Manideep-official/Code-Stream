@@ -3,14 +3,24 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
-import { Mail, Lock, User, Phone, Eye, EyeOff, CheckCircle } from 'lucide-react'
+import { Mail, Lock, User, Phone, Eye, EyeOff, CheckCircle, ChevronDown } from 'lucide-react'
 import { Github, Chrome } from '../../components/ui/Icons'
 import { cn } from '../../lib/utils'
+import {
+  COUNTRY_PHONE_RULES,
+  DEFAULT_COUNTRY_ISO,
+  formatE164Phone,
+  formatPhoneLengthLabel,
+  getCountryByIso,
+  sanitizeNationalNumber,
+  validateNationalPhoneNumber,
+} from '../../lib/countries'
 
 const passwordRequirements = [
   { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
@@ -32,13 +42,16 @@ export function RegisterPage() {
     password: '',
     confirmPassword: '',
   })
+  const [countryIso, setCountryIso] = useState(DEFAULT_COUNTRY_ISO)
+  const selectedCountry = getCountryByIso(countryIso)
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [showRequirements, setShowRequirements] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
 
-  const validateField = (name: string, value: string) => {
+  const validateField = (name: string, value: string, passwordOverride?: string) => {
     switch (name) {
       case 'firstName':
         if (!value.trim()) return 'First name is required'
@@ -53,21 +66,19 @@ export function RegisterPage() {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Invalid email format'
         break
       case 'phone': {
-        const cleaned = value.trim()
-        const digits = cleaned.replace(/\D/g, '')
-        if (!cleaned) return 'Mobile number is required'
-        if (!/^\+?[0-9\-\s()]{7,20}$/.test(cleaned) || digits.length < 10 || digits.length > 10) {
-          return 'Enter a valid mobile number (10–15 digits)'
-        }
-        break
+        return validateNationalPhoneNumber(value, selectedCountry)
       }
       case 'password':
         if (!value) return 'Password is required'
         if (value.length < 8) return 'Password must be at least 8 characters'
+        if (!/[A-Z]/.test(value)) return 'Password must contain at least one uppercase letter'
+        if (!/[a-z]/.test(value)) return 'Password must contain at least one lowercase letter'
+        if (!/[0-9]/.test(value)) return 'Password must contain at least one number'
+        if (!/[!@#$%^&*]/.test(value)) return 'Password must contain at least one special character'
         break
       case 'confirmPassword':
         if (!value) return 'Please confirm your password'
-        if (value !== formData.password) return 'Passwords do not match'
+        if (value !== (passwordOverride ?? formData.password)) return 'Passwords do not match'
         break
     }
     return ''
@@ -75,12 +86,30 @@ export function RegisterPage() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
+    const nextValue = name === 'phone' ? sanitizeNationalNumber(value, selectedCountry) : value
+    setFormData((prev) => ({ ...prev, [name]: nextValue }))
 
     // Validate on change after field has been touched
     if (touched[name]) {
-      const error = validateField(name, value)
+      const error = validateField(name, nextValue)
       setErrors((prev) => ({ ...prev, [name]: error }))
+    }
+    if (name === 'password' && touched.confirmPassword) {
+      const confirmError = validateField('confirmPassword', formData.confirmPassword, nextValue)
+      setErrors((prev) => ({ ...prev, confirmPassword: confirmError }))
+    }
+  }
+
+  const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextIso = e.target.value
+    const nextCountry = getCountryByIso(nextIso)
+    const nextPhone = sanitizeNationalNumber(formData.phone, nextCountry)
+
+    setCountryIso(nextIso)
+    setFormData((prev) => ({ ...prev, phone: nextPhone }))
+
+    if (touched.phone) {
+      setErrors((prev) => ({ ...prev, phone: validateNationalPhoneNumber(nextPhone, nextCountry) }))
     }
   }
 
@@ -135,7 +164,7 @@ export function RegisterPage() {
         password_confirm: formData.confirmPassword,
         first_name: formData.firstName.trim(),
         last_name: formData.lastName.trim(),
-        phone: formData.phone.trim(),
+        phone: formatE164Phone(formData.phone, selectedCountry),
       })
 
       if (response.success && response.data) {
@@ -186,12 +215,8 @@ export function RegisterPage() {
   return (
     <div className="w-full">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-text-primary mb-6">
-          <svg className="h-10 w-10 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>CodeStream</span>
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Create your account</h1>
         <p className="text-text-secondary mt-2">Start your 14-day free trial. No credit card required.</p>
@@ -247,25 +272,59 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <Input
-              label="Mobile Number"
-              name="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              error={touched.phone ? errors.phone : undefined}
-              placeholder="+1 555 000 0000"
-              helperText="Registration details (name, email, and mobile number) are permanent for account security."
-              autoComplete="tel"
-              leftIcon={<Phone className="h-5 w-5" aria-hidden="true" />}
-              disabled={isLoading}
-            />
+            <label htmlFor="register-phone" className="block text-sm font-medium text-text-secondary mb-1.5">
+              Mobile Number
+            </label>
+            <div className="flex items-start gap-2">
+              <div className="relative shrink-0 self-start h-[42px] rounded-xl focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500">
+                <div
+                  className="pointer-events-none flex items-center gap-1.5 rounded-xl bg-bg-card border border-border-primary px-3 h-full text-sm text-text-primary transition-colors"
+                  aria-hidden="true"
+                >
+                  <span className="text-base leading-none">{selectedCountry.flag}</span>
+                  <span className="font-medium tabular-nums">{selectedCountry.dialCode}</span>
+                  <ChevronDown className="h-4 w-4 text-text-muted" />
+                </div>
+                <select
+                  aria-label="Country code"
+                  value={countryIso}
+                  onChange={handleCountryChange}
+                  disabled={isLoading}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                >
+                  {COUNTRY_PHONE_RULES.map((country) => (
+                    <option key={country.iso} value={country.iso}>
+                      {country.flag} {country.name} ({country.dialCode})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex-1 min-w-0">
+                <Input
+                  id="register-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={selectedCountry.maxLength}
+                  value={formData.phone}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  error={touched.phone ? errors.phone : undefined}
+                  placeholder={selectedCountry.placeholder}
+                  autoComplete="tel-national"
+                  leftIcon={<Phone className="h-5 w-5" aria-hidden="true" />}
+                  disabled={isLoading}
+                />
+              </div>
+            </div>
+            <p className="mt-1.5 text-sm text-text-muted">
+              {selectedCountry.name} ({selectedCountry.dialCode}): {formatPhoneLengthLabel(selectedCountry)}. Registration details (name, email, and mobile number) are permanent for account security.
+            </p>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-sm font-medium text-text-secondary">Password</label>
+              <label htmlFor="register-password" className="block text-sm font-medium text-text-secondary">Password</label>
               <button
                 type="button"
                 onClick={() => setShowRequirements(!showRequirements)}
@@ -275,6 +334,7 @@ export function RegisterPage() {
               </button>
             </div>
             <Input
+              id="register-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
               value={formData.password}
@@ -288,7 +348,7 @@ export function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text-primary transition-colors"
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -342,8 +402,10 @@ export function RegisterPage() {
 
           <div>
             <Input
+              id="register-confirm-password"
+              label="Confirm Password"
               name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
+              type={showConfirmPassword ? 'text' : 'password'}
               value={formData.confirmPassword}
               onChange={handleChange}
               onBlur={handleBlur}
@@ -354,11 +416,11 @@ export function RegisterPage() {
               rightIcon={
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               }
               disabled={isLoading}

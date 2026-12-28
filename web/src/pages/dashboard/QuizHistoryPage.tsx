@@ -151,7 +151,9 @@ export function QuizHistoryPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-text-muted">
-                        {new Date(a.started_at).toLocaleString()}
+                        {a.started_at && !isNaN(new Date(a.started_at).getTime())
+                          ? new Date(a.started_at).toLocaleString()
+                          : '—'}
                       </td>
                     </tr>
                   ))}

@@ -21,26 +21,28 @@ export function SubscriptionSuccessPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     const fetchSubscription = async () => {
       if (!sessionId) {
-        setError('No session ID provided')
-        setLoading(false)
+        if (!cancelled) {
+          setError('No session ID provided')
+          setLoading(false)
+        }
         return
       }
 
       try {
-        // The backend should handle the session verification via webhook
-        // We'll poll for the subscription to appear
         let attempts = 0
         const maxAttempts = 10
 
-        while (attempts < maxAttempts) {
+        while (attempts < maxAttempts && !cancelled) {
           const response = await api.getCurrentSubscription()
+          if (cancelled) return
           if (response.success && response.data) {
             setSubscription(response.data)
             try {
               const userRes = await api.getCurrentUser()
-              if (userRes?.data) {
+              if (!cancelled && userRes?.data) {
                 useAuthStore.getState().setUser(userRes.data)
               }
             } catch {}
@@ -51,15 +53,22 @@ export function SubscriptionSuccessPage() {
           await new Promise(resolve => setTimeout(resolve, 1000))
         }
 
-        setError('Subscription not found. Please contact support if you believe this is an error.')
-        setLoading(false)
+        if (!cancelled) {
+          setError('Subscription not found. Please contact support if you believe this is an error.')
+          setLoading(false)
+        }
       } catch {
-        setError('Failed to verify subscription')
-        setLoading(false)
+        if (!cancelled) {
+          setError('Failed to verify subscription')
+          setLoading(false)
+        }
       }
     }
 
     fetchSubscription()
+    return () => {
+      cancelled = true
+    }
   }, [sessionId])
 
   if (loading) {
@@ -111,7 +120,7 @@ export function SubscriptionSuccessPage() {
             <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-success-500/20 flex items-center justify-center animate-pulse">
               <CheckCircle className="h-10 w-10 text-success-500" />
             </div>
-            <h1 className="text-3xl font-bold text-text-primary mb-2">Welcome to CodeStream!</h1>
+            <h1 className="text-3xl font-bold text-text-primary mb-2">Welcome to MadhuTechSkill!</h1>
             <p className="text-text-secondary mb-6">
               Your subscription is now active. You have instant access to all courses.
             </p>
@@ -129,7 +138,7 @@ export function SubscriptionSuccessPage() {
 
             <div className="grid sm:grid-cols-2 gap-4 mb-6 p-4 bg-bg-secondary rounded-lg">
               <div className="text-center">
-                <p className="text-2xl font-bold text-text-primary">{formatPrice(subscription.plan?.price || 0)}</p>
+                <p className="text-2xl font-bold text-text-primary">{formatPrice(Number(subscription.plan?.price || 0), subscription.plan?.currency || 'INR')}</p>
                 <p className="text-sm text-text-muted">/{subscription.plan?.interval === 'month' ? 'mo' : 'yr'}</p>
               </div>
               <div className="text-center">
@@ -245,7 +254,7 @@ function NextStepCard({ icon: Icon, color, title, description, href }: { icon: a
   return (
     <Link to={href} className="block">
       <Card className="h-full p-6 hover:border-primary-500/50 transition-colors">
-        <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center mb-4', color, 'bg-opacity-10')}>
+        <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-bg-secondary', color)}>
           <Icon className="h-6 w-6" />
         </div>
         <h3 className="font-semibold text-text-primary mb-1">{title}</h3>

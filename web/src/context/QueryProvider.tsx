@@ -2,7 +2,6 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, useEffect } from 'react'
-import { Toaster } from 'react-hot-toast'
 
 interface QueryProviderProps {
   children: React.ReactNode
@@ -16,11 +15,11 @@ export function QueryProvider({ children }: QueryProviderProps) {
           queries: {
             staleTime: 1000 * 60 * 5, // 5 minutes
             gcTime: 1000 * 60 * 60 * 24, // 24 hours
-            retry: (failureCount, error) => {
-              // Don't retry on 401, 403, 404
-              if (error instanceof Response) {
-                if ([401, 403, 404].includes(error.status)) return false
-              }
+            retry: (failureCount, error: unknown) => {
+              const status =
+                (error as { response?: { status?: number } })?.response?.status ??
+                (error instanceof Response ? error.status : undefined)
+              if (status && [401, 403, 404].includes(status)) return false
               return failureCount < 3
             },
             refetchOnWindowFocus: false,
@@ -33,11 +32,10 @@ export function QueryProvider({ children }: QueryProviderProps) {
       })
   )
 
-  // Sync auth state with query client
+  // Clear cached queries when cross-tab logout clears refresh token in localStorage
   useEffect(() => {
-    // Clear queries on logout
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'codestream-auth' && !e.newValue) {
+      if (e.key === 'codestream_refresh_token' && !e.newValue) {
         queryClient.clear()
       }
     }
@@ -49,32 +47,6 @@ export function QueryProvider({ children }: QueryProviderProps) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 4000,
-          style: {
-            background: 'var(--color-bg-card)',
-            color: 'var(--color-text-primary)',
-            border: '1px solid var(--color-border-primary)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '16px',
-            boxShadow: 'var(--shadow-xl)',
-          },
-          success: {
-            iconTheme: {
-              primary: 'var(--color-success-500)',
-              secondary: 'white',
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: 'var(--color-error-500)',
-              secondary: 'white',
-            },
-          },
-        }}
-      />
     </QueryClientProvider>
   )
 }

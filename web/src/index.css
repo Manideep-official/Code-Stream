@@ -2,7 +2,7 @@
 @config "../tailwind.config.js";
 
 :root {
-  --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", Menlo, Monaco, monospace;
 
@@ -182,8 +182,51 @@ code, pre, .font-mono {
   font-family: var(--font-sans) !important;
 }
 
+.video-js.vjs-fill {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.video-js video {
+  object-fit: contain;
+}
+
 .video-js .vjs-control-bar {
   background: linear-gradient(to top, rgba(10, 28, 46, 0.96), rgba(16, 42, 67, 0.72)) !important;
+  display: flex;
+  align-items: center;
+  height: 2.75rem !important;
+  padding: 0 0.35rem;
+}
+
+.video-js .vjs-control-bar > .vjs-control {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.video-js .vjs-control-bar > .vjs-time-control {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 100% !important;
+  font-size: 0.75rem !important;
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1 !important;
+  padding: 0 0.25rem !important;
+  min-width: auto !important;
+}
+
+.video-js .vjs-time-divider {
+  padding: 0 !important;
+  min-width: 0.65rem !important;
+  justify-content: center;
+}
+
+.video-js .vjs-progress-control {
+  flex: 1 1 auto !important;
+  min-width: 3rem;
 }
 
 .video-js .vjs-play-progress,

@@ -101,12 +101,13 @@ class Course(models.Model):
         super().save(*args, **kwargs)
     
     def update_counts(self):
-        """Update lesson and duration counts."""
-        modules = self.modules.all()
-        self.total_lessons = sum(m.lessons.count() for m in modules)
-        self.total_duration_seconds = sum(
-            l.duration_seconds for m in modules for l in m.lessons.all()
+        """Update lesson and duration counts (published lessons only)."""
+        published_lessons = Lesson.objects.filter(
+            module__course=self,
+            is_published=True,
         )
+        self.total_lessons = published_lessons.count()
+        self.total_duration_seconds = sum(l.duration_seconds for l in published_lessons)
         self.save(update_fields=['total_lessons', 'total_duration_seconds', 'updated_at'])
 
 
@@ -146,10 +147,10 @@ class Module(models.Model):
         return f"{self.course.title} - {self.title}"
     
     def get_lesson_count(self):
-        return self.lessons.count()
+        return self.lessons.filter(is_published=True).count()
     
     def get_duration_seconds(self):
-        return sum(l.duration_seconds for l in self.lessons.all())
+        return sum(l.duration_seconds for l in self.lessons.filter(is_published=True))
 
 
 class Lesson(models.Model):
@@ -470,10 +471,9 @@ class Certificate(models.Model):
         return f"Certificate {self.certificate_id} - {self.user} - {self.course}"
     
     def get_verification_url(self):
-        if not self.verification_url:
-            self.verification_url = f"{settings.FRONTEND_URL}/verify/{self.certificate_id}"
-            self.save(update_fields=['verification_url'])
-        return self.verification_url
+        if self.verification_url:
+            return self.verification_url
+        return f"{settings.FRONTEND_URL.rstrip('/')}/verify/{self.certificate_id}"
 
 
 class CourseEnrollment(models.Model):
@@ -518,11 +518,17 @@ class CourseEnrollment(models.Model):
         return f"{self.user} enrolled in {self.course}"
     
     def update_progress(self):
-        """Update enrollment progress from user progress and auto-issue certificate on 100% completion."""
+        """Update enrollment progress from published lessons and auto-issue certificate on full completion."""
         import uuid
 
-        progress = self.user.progress.filter(lesson__module__course=self.course)
-        self.total_lessons = self.course.total_lessons
+        progress = self.user.progress.filter(
+            lesson__module__course=self.course,
+            lesson__is_published=True,
+        )
+        self.total_lessons = Lesson.objects.filter(
+            module__course=self.course,
+            is_published=True,
+        ).count()
         self.lessons_completed = progress.filter(completed=True).count()
         if self.total_lessons > 0:
             self.completion_percentage = min(int((self.lessons_completed / self.total_lessons) * 100), 100)
@@ -531,7 +537,10 @@ class CourseEnrollment(models.Model):
 
         if self.total_lessons > 0 and self.completion_percentage == 100:
             # Verify all quizzes in this course (if any) have at least one passing attempt
-            course_quizzes = Quiz.objects.filter(lesson__module__course=self.course)
+            course_quizzes = Quiz.objects.filter(
+                lesson__module__course=self.course,
+                lesson__is_published=True,
+            )
             quizzes_passed = True
             scores = []
             for quiz in course_quizzes:
@@ -541,20 +550,26 @@ class CourseEnrollment(models.Model):
                     break
                 scores.append(best.score)
 
-            if not self.completed_at:
-                self.completed_at = timezone.now()
+            if quizzes_passed:
+                if not self.completed_at:
+                    self.completed_at = timezone.now()
 
-            if quizzes_passed and not Certificate.objects.filter(user=self.user, course=self.course, is_revoked=False).exists():
-                lang_code = (self.course.language or 'DEV')[:3].upper()
-                cert_id = f"CS-{lang_code}-{uuid.uuid4().hex[:8].upper()}"
-                final_score = round(sum(scores) / len(scores)) if scores else 100
-                Certificate.objects.create(
-                    user=self.user,
-                    course=self.course,
-                    certificate_id=cert_id,
-                    verification_url=f"{settings.FRONTEND_URL}/verify/{cert_id}",
-                    final_score=final_score,
-                )
+                if not Certificate.objects.filter(user=self.user, course=self.course, is_revoked=False).exists():
+                    lang_code = (self.course.language or 'DEV')[:3].upper()
+                    cert_id = f"CS-{lang_code}-{uuid.uuid4().hex[:8].upper()}"
+                    final_score = round(sum(scores) / len(scores)) if scores else 100
+                    cert = Certificate.objects.create(
+                        user=self.user,
+                        course=self.course,
+                        certificate_id=cert_id,
+                        verification_url=f"{settings.FRONTEND_URL.rstrip('/')}/verify/{cert_id}",
+                        final_score=final_score,
+                    )
+                    try:
+                        from .tasks import send_certificate_email
+                        send_certificate_email.delay(cert.id)
+                    except Exception:
+                        pass
 
         self.save(update_fields=[
             'lessons_completed', 'total_lessons',

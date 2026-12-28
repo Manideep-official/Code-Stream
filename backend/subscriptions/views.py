@@ -19,8 +19,16 @@ from .serializers import (
 )
 
 
-# Configure Stripe
-stripe.api_key = settings.STRIPE_SECRET_KEY
+def _is_stripe_configured() -> bool:
+    key = getattr(settings, 'STRIPE_SECRET_KEY', '') or ''
+    return bool(key and 'your_' not in key and key != 'sk_test_placeholder')
+
+
+def _configure_stripe() -> bool:
+    configured = _is_stripe_configured()
+    if configured:
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+    return configured
 
 
 class SubscriptionPlanViewSet(viewsets.ReadOnlyModelViewSet):
@@ -110,11 +118,7 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
         )
 
         # Development / SQLite testing fallback when live Stripe keys aren't configured
-        stripe_configured = bool(
-            settings.STRIPE_SECRET_KEY
-            and 'your_' not in settings.STRIPE_SECRET_KEY
-            and settings.STRIPE_SECRET_KEY != 'sk_test_placeholder'
-        )
+        stripe_configured = _configure_stripe()
         if not stripe_configured:
             if not getattr(settings, 'DEBUG', False):
                 return Response({
@@ -240,11 +244,7 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
             f"{settings.FRONTEND_URL}/settings/billing"
         )
 
-        stripe_configured = bool(
-            settings.STRIPE_SECRET_KEY
-            and 'your_' not in settings.STRIPE_SECRET_KEY
-            and settings.STRIPE_SECRET_KEY != 'sk_test_placeholder'
-        )
+        stripe_configured = _configure_stripe()
         if not stripe_configured:
             return Response({
                 'success': True,
@@ -289,7 +289,8 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
         from django.core.cache import cache
 
         subscription = self.get_queryset().filter(
-            status__in=['active', 'trialing']
+            status__in=['active', 'trialing'],
+            current_period_end__gt=timezone.now(),
         ).first()
 
         if not subscription:
@@ -302,7 +303,7 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            if settings.STRIPE_SECRET_KEY and 'your_' not in settings.STRIPE_SECRET_KEY and not subscription.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
+            if _configure_stripe() and not subscription.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
                 stripe.Subscription.modify(
                     subscription.stripe_subscription_id,
                     cancel_at_period_end=True,
@@ -342,7 +343,8 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
 
         subscription = self.get_queryset().filter(
             status__in=['active', 'trialing'],
-            cancel_at_period_end=True
+            cancel_at_period_end=True,
+            current_period_end__gt=timezone.now(),
         ).first()
 
         if not subscription:
@@ -355,7 +357,7 @@ class SubscriptionViewSet(viewsets.GenericViewSet):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            if settings.STRIPE_SECRET_KEY and 'your_' not in settings.STRIPE_SECRET_KEY and not subscription.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
+            if _configure_stripe() and not subscription.stripe_subscription_id.startswith(('sub_test_', 'sub_local_', 'sub_admin_')):
                 stripe.Subscription.modify(
                     subscription.stripe_subscription_id,
                     cancel_at_period_end=False,

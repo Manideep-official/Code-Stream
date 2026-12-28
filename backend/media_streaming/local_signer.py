@@ -84,12 +84,29 @@ def serve_range_media_response(request, file_path: Path) -> HttpResponse:
         match = re.match(r'^bytes=(\d*)-(\d*)$', range_header)
         if match:
             start_str, end_str = match.groups()
-            start = int(start_str) if start_str else 0
-            end = int(end_str) if end_str else file_size - 1
-            if start >= file_size:
+            if not start_str and not end_str:
                 resp = HttpResponse(status=416)
                 resp['Content-Range'] = f'bytes */{file_size}'
                 return resp
+
+            if not start_str and end_str:
+                # Suffix byte range: last N bytes
+                suffix_length = int(end_str)
+                if suffix_length <= 0:
+                    resp = HttpResponse(status=416)
+                    resp['Content-Range'] = f'bytes */{file_size}'
+                    return resp
+                start = max(0, file_size - suffix_length)
+                end = file_size - 1
+            else:
+                start = int(start_str)
+                end = int(end_str) if end_str else file_size - 1
+
+            if start >= file_size or end < start:
+                resp = HttpResponse(status=416)
+                resp['Content-Range'] = f'bytes */{file_size}'
+                return resp
+
             end = min(end, file_size - 1)
             length = (end - start) + 1
             resp = StreamingHttpResponse(

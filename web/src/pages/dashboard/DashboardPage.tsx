@@ -15,14 +15,19 @@ import { formatDurationShort } from '../../lib/utils'
 export function DashboardPage() {
   const { user } = useAuthStore()
 
-  const { data: enrollmentsData } = useQuery({
+  const { data: enrollmentsData, isError: enrollmentsError, refetch: refetchEnrollments } = useQuery({
     queryKey: queryKeys.enrollments.list,
     queryFn: () => api.getMyEnrollments(),
   })
 
-  const { data: progressData } = useQuery({
+  const { data: progressData, isError: progressError } = useQuery({
     queryKey: queryKeys.progress.continueWatching,
     queryFn: () => api.getContinueWatching(),
+  })
+
+  const { data: allProgressData } = useQuery({
+    queryKey: queryKeys.progress.list,
+    queryFn: () => api.getAllProgress(),
   })
 
   const { data: certificatesData } = useQuery({
@@ -30,18 +35,46 @@ export function DashboardPage() {
     queryFn: () => api.getCertificates(),
   })
 
+  const hasLoadError = enrollmentsError || progressError
+
   const enrollments = enrollmentsData?.data || enrollmentsData?.results || (Array.isArray(enrollmentsData) ? enrollmentsData : [])
   const continueWatching = progressData?.data || progressData?.results || (Array.isArray(progressData) ? progressData : [])
+  const allProgress = allProgressData?.data || allProgressData?.results || (Array.isArray(allProgressData) ? allProgressData : [])
   const certificates = certificatesData?.data || certificatesData?.results || (Array.isArray(certificatesData) ? certificatesData : [])
 
-  const inProgressCourses = enrollments.filter((e: any) => e.completion_percentage > 0 && e.completion_percentage < 100)
+  // Build lookup of courses that have any real watch activity even if completion % is still 0
+  const activeCourseSlugs = new Set<string>(
+    allProgress
+      .filter((p: any) => !p.completed && ((p.watch_time_seconds || 0) > 0 || (p.last_position_seconds || 0) > 0))
+      .map((p: any) => p.course_slug)
+      .filter(Boolean)
+  )
+
+  const inProgressCourses = enrollments.filter(
+    (e: any) =>
+      (e.completion_percentage > 0 && e.completion_percentage < 100) ||
+      (e.completion_percentage === 0 && activeCourseSlugs.has(e.course?.slug))
+  )
   const completedCourses = enrollments.filter((e: any) => e.completion_percentage === 100)
+
+  const totalWatchSeconds = allProgress.reduce(
+    (acc: number, p: any) => acc + (Number(p.watch_time_seconds) || 0),
+    0
+  )
+  const formattedWatchTime = (() => {
+    if (totalWatchSeconds <= 0) return '0m'
+    const hours = Math.floor(totalWatchSeconds / 3600)
+    const minutes = Math.floor((totalWatchSeconds % 3600) / 60)
+    if (hours > 0) return `${hours}h ${minutes}m`
+    if (minutes > 0) return `${minutes}m`
+    return `${Math.max(1, Math.floor(totalWatchSeconds))}s`
+  })()
 
   const stats = [
     { label: 'In Progress', value: inProgressCourses.length, icon: BookOpen, color: 'text-primary-500' },
     { label: 'Completed', value: completedCourses.length, icon: CheckCircle, color: 'text-success-500' },
     { label: 'Certificates', value: certificates.length, icon: Trophy, color: 'text-warning-500' },
-    { label: 'Total Hours', value: Math.round(enrollments.reduce((acc: number, e: any) => acc + (e.course?.total_duration_seconds || 0), 0) / 3600), icon: Clock, color: 'text-accent-500' },
+    { label: 'Time Watched', value: formattedWatchTime, icon: Clock, color: 'text-accent-500' },
   ]
 
   return (
@@ -55,21 +88,32 @@ export function DashboardPage() {
           </div>
           <div className="flex gap-3">
             <Button variant="outline" asChild><Link to="/courses">Browse Courses</Link></Button>
-            <Button asChild><Link to="/courses">Start Learning</Link></Button>
+            {continueWatching.length > 0 && (
+              <Button asChild><Link to="/dashboard/continue">Continue Learning</Link></Button>
+            )}
           </div>
         </div>
 
         {/* Stats Cards */}
+        {hasLoadError && (
+          <Card className="p-4 border-error-500/40 bg-error-50/40 flex items-center justify-between gap-4">
+            <p className="text-sm text-error-600 font-medium">
+              Could not load your latest dashboard data. Please try again.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetchEnrollments()}>
+              Retry
+            </Button>
+          </Card>
+        )}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {stats.map((stat) => (
             <Card key={stat.label} className="relative overflow-hidden">
-              <div className="absolute top-4 right-4 opacity-10">
-                <stat.icon className="h-12 w-12" />
-              </div>
-              <div className="relative z-10">
-                <p className="text-sm text-text-muted">{stat.label}</p>
-                <p className="text-3xl font-bold text-text-primary mt-1">{stat.value}</p>
-                <stat.icon className={`h-6 w-6 ${stat.color} absolute bottom-4 right-4`} />
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-text-muted">{stat.label}</p>
+                  <p className="text-3xl font-bold text-text-primary mt-1">{stat.value}</p>
+                </div>
+                <stat.icon className={`h-7 w-7 ${stat.color} opacity-80`} aria-hidden="true" />
               </div>
             </Card>
           ))}
@@ -156,7 +200,15 @@ function ContinueWatchingCard({ progress }: { progress: any }) {
   const courseTitle = progress.course_title || progress.lesson?.module?.course?.title || ''
   const posterUrl = progress.lesson_poster_url || progress.lesson?.poster_image_url
   const durationSeconds = progress.lesson_duration_seconds || progress.lesson?.duration_seconds || 0
+  const watchedSeconds = Number(progress.watch_time_seconds) || 0
   const pct = progress.completion_percentage || 0
+  const durationBadge = durationSeconds > 0
+    ? formatDurationShort(durationSeconds)
+    : watchedSeconds >= 60
+      ? `${formatDurationShort(watchedSeconds)} watched`
+      : watchedSeconds > 0
+        ? `${watchedSeconds}s watched`
+        : 'Resume'
 
   return (
     <Link to={`/courses/${courseSlug}/learn?lesson=${lessonId}`} className="block">
@@ -171,7 +223,7 @@ function ContinueWatchingCard({ progress }: { progress: any }) {
             <PlayCircle className="h-12 w-12 text-white" />
           </div>
           <div className="absolute bottom-2 left-2">
-            <span className="px-2 py-1 bg-navy-900/80 text-white text-xs rounded">{formatDurationShort(durationSeconds)}</span>
+            <span className="px-2 py-1 bg-navy-900/80 text-white text-xs rounded">{durationBadge}</span>
           </div>
         </div>
         <p className="font-semibold text-text-primary mb-1 line-clamp-1">{lessonTitle}</p>
@@ -203,7 +255,7 @@ function InProgressCourseCard({ enrollment }: { enrollment: any }) {
         </div>
         <div className="flex flex-col items-end justify-between">
           <Badge variant={pct === 100 ? 'success' : 'primary'}>{pct}%</Badge>
-          <span className="text-xs text-text-muted">{formatDurationShort(course?.total_duration_seconds || 0)} total</span>
+          <span className="text-xs text-text-muted">{course?.duration_display || formatDurationShort(course?.total_duration_seconds || 0)} total</span>
         </div>
       </Card>
     </Link>

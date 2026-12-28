@@ -15,16 +15,16 @@ interface InfoPageProps {
 
 const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: string; body: string[] }> = {
   about: {
-    title: 'About CodeStream!',
+    title: 'About MadhuTechSkill',
     subtitle: 'One subscription. Unlimited access to every programming course.',
     body: [
-      'CodeStream is an OTT-style programming education platform covering C, Python, Java, JavaScript, and modern systems architecture.',
+      'MadhuTechSkill is an engineering education platform delivering structured courses across programming, automation testing, and systems architecture.',
       'Instead of purchasing isolated courses one by one, learners activate one membership to unlock the entire library, interactive quizzes, code snippets, and verified certificates.',
     ],
   },
   docs: {
     title: 'Platform Documentation',
-    subtitle: 'How CodeStream courses, quizzes, and OTT subscriptions work.',
+    subtitle: 'How MadhuTechSkill courses, assessments, and memberships work.',
     body: [
       '1. Browse Courses: Guests and free accounts can explore the full catalog and watch free preview lessons in every track.',
       '2. All-Access Subscription: Upgrading on the Pricing page immediately unlocks every module, code snippet, downloadable resource, and quiz across all languages.',
@@ -37,14 +37,14 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     body: [
       'Forgot your password? Use the Reset Password flow from Sign In to receive a reset token.',
       'Need to update your billing cycle or cancel renewal? Manage everything directly inside Settings → Billing.',
-      'Instructors and Admins can author courses and manage subscriptions from the Studio / Admin Console.',
+      'Need further support? Contact our team anytime from the Contact page.',
     ],
   },
   contact: {
-    title: 'Contact CodeStream!',
+    title: 'Contact MadhuTechSkill',
     subtitle: 'Questions, enterprise partnerships, or curriculum suggestions.',
     body: [
-      'Reach our engineering & support team anytime at hello@codestream.io.',
+      'Reach our engineering & support team anytime at support@madhutechskills.com.',
       'We respond to all learner and instructor inquiries within 1 business day.',
     ],
   },
@@ -52,7 +52,7 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     title: 'Privacy Policy',
     subtitle: 'How we protect your account data and learning records.',
     body: [
-      'CodeStream collects only the account details, learning progress, and billing identifiers necessary to deliver your courses and issue certificates.',
+      'MadhuTechSkill collects only the account details, learning progress, and billing identifiers necessary to deliver your courses and issue certificates.',
       'Authentication uses short-lived JWT Bearer tokens and secure password hashing. We never sell learner data to third parties.',
     ],
   },
@@ -68,12 +68,12 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     title: 'Cookie & Token Policy',
     subtitle: 'Essential session storage used for authentication and preferences.',
     body: [
-      'CodeStream stores minimal browser storage keys required to maintain authenticated sessions and user theme/playback preferences.',
+      'MadhuTechSkill stores minimal browser storage keys required to maintain authenticated sessions and user theme/playback preferences.',
     ],
   },
   status: {
     title: 'System Status',
-    subtitle: 'Live health diagnostics for the CodeStream API and services.',
+    subtitle: 'Live health diagnostics for the MadhuTechSkill API and services.',
     body: [],
   },
 }
@@ -103,7 +103,7 @@ export function InfoPage({ page }: InfoPageProps) {
               <div className="flex items-center gap-3">
                 <Activity className="h-6 w-6 text-primary-600" />
                 <div>
-                  <h2 className="font-bold text-navy-900">CodeStream REST API</h2>
+                  <h2 className="font-bold text-navy-900">MadhuTechSkill REST API</h2>
                   <p className="text-xs text-text-muted">Version {healthData?.version || '1.0.0'}</p>
                 </div>
               </div>
@@ -138,7 +138,7 @@ export function InfoPage({ page }: InfoPageProps) {
               <Button variant="outline" asChild><Link to="/pricing">View Pricing</Link></Button>
               {page === 'contact' && (
                 <Button variant="ghost" asChild>
-                  <a href="mailto:hello@codestream.io"><Mail className="h-4 w-4 mr-1" /> hello@codestream.io</a>
+                  <a href="mailto:support@madhutechskills.com"><Mail className="h-4 w-4 mr-1" /> support@madhutechskills.com</a>
                 </Button>
               )}
               {page === 'help' && (

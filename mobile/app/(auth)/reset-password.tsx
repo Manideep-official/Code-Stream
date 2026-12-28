@@ -13,6 +13,7 @@ export default function ResetPasswordScreen() {
   const [password, setPassword] = React.useState('')
   const [confirmPassword, setConfirmPassword] = React.useState('')
   const [showPassword, setShowPassword] = React.useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)
   const [submitted, setSubmitted] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
@@ -25,7 +26,7 @@ export default function ResetPasswordScreen() {
     }
   }, [token, router])
 
-  const validateField = (name: string, value: string) => {
+  const validateField = (name: string, value: string, passwordOverride?: string) => {
     if (name === 'password') {
       if (!value) return 'Password is required'
       if (value.length < 8) return 'Password must be at least 8 characters'
@@ -36,7 +37,7 @@ export default function ResetPasswordScreen() {
     }
     if (name === 'confirmPassword') {
       if (!value) return 'Please confirm your password'
-      if (value !== password) return 'Passwords do not match'
+      if (value !== (passwordOverride ?? password)) return 'Passwords do not match'
     }
     return ''
   }
@@ -48,6 +49,10 @@ export default function ResetPasswordScreen() {
     if (touched[name]) {
       const error = validateField(name, value)
       setErrors((prev) => ({ ...prev, [name]: error }))
+    }
+    if (name === 'password' && touched.confirmPassword) {
+      const confirmError = validateField('confirmPassword', confirmPassword, value)
+      setErrors((prev) => ({ ...prev, confirmPassword: confirmError }))
     }
   }
 
@@ -150,15 +155,18 @@ export default function ResetPasswordScreen() {
             <Input
               label="New Password"
               name="password"
-              type={showPassword ? 'text' : 'password'}
+              secureTextEntry={!showPassword}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(text) => handleChange('password', text)}
               onBlur={() => handleBlur('password')}
               error={touched.password ? errors.password : undefined}
               placeholder="••••••••"
               leftIcon={<Lock color="#64748b" size={20} />}
               rightIcon={
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                >
                   {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
                 </TouchableOpacity>
               }
@@ -168,16 +176,19 @@ export default function ResetPasswordScreen() {
             <Input
               label="Confirm New Password"
               name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
+              secureTextEntry={!showConfirmPassword}
               value={confirmPassword}
-              onChangeText={setConfirmPassword}
+              onChangeText={(text) => handleChange('confirmPassword', text)}
               onBlur={() => handleBlur('confirmPassword')}
               error={touched.confirmPassword ? errors.confirmPassword : undefined}
               placeholder="••••••••"
               leftIcon={<Lock color="#64748b" size={20} />}
               rightIcon={
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
+                <TouchableOpacity
+                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                >
+                  {showConfirmPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
                 </TouchableOpacity>
               }
               disabled={isLoading}

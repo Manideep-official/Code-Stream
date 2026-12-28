@@ -1,81 +1,97 @@
 import React from 'react'
-import { TextInput, View, Text, TouchableOpacity, StyleSheet } from 'react-native'
-import { cn } from '../../../lib/utils'
+import { TextInput, View, Text, type TextInputProps } from 'react-native'
+import { cn } from '../../lib/utils'
 
-// React Native TextInput props don't have onChangeText in types, but it's commonly used
-// We'll extend the props to include both onChange (web) and onChangeText (native)
-interface NativeInputProps {
-  onChangeText?: (text: string) => void
-  onChange?: (event: { nativeEvent: { text: string } }) => void
-}
-
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement>, NativeInputProps {
+export interface InputProps extends TextInputProps {
   label?: string
   error?: string
   helperText?: string
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
-  multiline?: boolean
-  secureTextEntry?: boolean
-  numberOfLines?: number
+  disabled?: boolean
+  className?: string
+  name?: string
+  type?: string
 }
 
 export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, InputProps>(
-  ({ className, label, error, helperText, leftIcon, rightIcon, id, multiline = false, onChangeText, onChange, ...props }, ref) => {
-    const inputId = id || `input-${Math.random().toString(36).substring(2, 9)}`
+  (
+    {
+      className,
+      label,
+      error,
+      helperText,
+      leftIcon,
+      rightIcon,
+      id,
+      multiline = false,
+      secureTextEntry,
+      numberOfLines,
+      disabled = false,
+      editable,
+      onChangeText,
+      onChange,
+      type,
+      ...props
+    },
+    ref
+  ) => {
+    const generatedId = React.useId()
+    const inputId = id || `input-${generatedId}`
     const errorId = `${inputId}-error`
     const helperId = `${inputId}-helper`
+    const isSecure = secureTextEntry ?? type === 'password'
 
     return (
       <View className="w-full">
         {label && (
-          <Text htmlFor={inputId} className="block text-sm font-medium text-text-secondary mb-1.5">
+          <Text nativeID={`${inputId}-label`} className="block text-sm font-medium text-text-secondary mb-1.5">
             {label}
           </Text>
         )}
         <View className="relative">
           {leftIcon && (
-            <View className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
+            <View className="absolute inset-y-0 left-0 pl-3 flex items-center justify-center pointer-events-none text-text-muted">
               {leftIcon}
             </View>
           )}
           <TextInput
             ref={ref}
-            id={inputId}
+            nativeID={inputId}
             className={cn(
               'w-full rounded-lg bg-bg-secondary border px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors',
               'focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none',
               error
-                ? 'border-error-500 focus:border-error-500 focus:ring-error-500/20 pl-10'
-                : 'border-border-primary pl-10',
+                ? 'border-error-500 focus:border-error-500 focus:ring-error-500/20'
+                : 'border-border-primary',
               leftIcon ? 'pl-10' : '',
               rightIcon ? 'pr-10' : '',
               multiline ? 'min-h-[100px] py-3' : '',
               className
             )}
-            aria-invalid={error ? 'true' : 'false'}
-            aria-describedby={error ? errorId : helperText ? helperId : undefined}
+            accessibilityLabel={label}
+            accessibilityState={{ disabled }}
             multiline={multiline}
-            secureTextEntry={secureTextEntry}
+            secureTextEntry={isSecure}
             numberOfLines={numberOfLines}
-            ref={ref}
+            editable={editable ?? !disabled}
             onChangeText={onChangeText}
             onChange={onChange}
             {...props}
           />
           {rightIcon && (
-            <View className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-text-muted">
+            <View className="absolute inset-y-0 right-0 pr-3 flex items-center justify-center text-text-muted">
               {rightIcon}
             </View>
           )}
         </View>
         {error && (
-          <Text id={errorId} className="mt-1.5 text-sm text-error-500" role="alert">
+          <Text nativeID={errorId} className="mt-1.5 text-sm text-error-500" accessibilityRole="alert">
             {error}
           </Text>
         )}
         {helperText && !error && (
-          <Text id={helperId} className="mt-1.5 text-sm text-text-muted">
+          <Text nativeID={helperId} className="mt-1.5 text-sm text-text-muted">
             {helperText}
           </Text>
         )}
@@ -86,51 +102,54 @@ export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, Inpu
 
 Input.displayName = 'Input'
 
-export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement>, NativeInputProps {
+export interface TextareaProps extends TextInputProps {
   label?: string
   error?: string
   helperText?: string
+  disabled?: boolean
+  className?: string
 }
 
-export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, label, error, helperText, id, multiline = true, onChangeText, onChange, ...props }, ref) => {
-    const inputId = id || `textarea-${Math.random().toString(36).substring(2, 9)}`
+export const Textarea = React.forwardRef<React.ComponentRef<typeof TextInput>, TextareaProps>(
+  ({ className, label, error, helperText, id, multiline = true, disabled = false, editable, onChangeText, onChange, ...props }, ref) => {
+    const generatedId = React.useId()
+    const inputId = id || `textarea-${generatedId}`
     const errorId = `${inputId}-error`
     const helperId = `${inputId}-helper`
 
     return (
       <View className="w-full">
         {label && (
-          <Text htmlFor={inputId} className="block text-sm font-medium text-text-secondary mb-1.5">
+          <Text nativeID={`${inputId}-label`} className="block text-sm font-medium text-text-secondary mb-1.5">
             {label}
           </Text>
         )}
         <TextInput
           ref={ref}
-          id={inputId}
+          nativeID={inputId}
           className={cn(
-            'w-full rounded-lg bg-bg-secondary border px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors resize-y min-h-[100px]',
+            'w-full rounded-lg bg-bg-secondary border px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors min-h-[100px]',
             'focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none',
             error
               ? 'border-error-500 focus:border-error-500 focus:ring-error-500/20'
               : 'border-border-primary',
             className
           )}
-          aria-invalid={error ? 'true' : 'false'}
-          aria-describedby={error ? errorId : helperText ? helperId : undefined}
+          accessibilityLabel={label}
+          accessibilityState={{ disabled }}
           multiline={multiline}
-          ref={ref}
+          editable={editable ?? !disabled}
           onChangeText={onChangeText}
           onChange={onChange}
           {...props}
         />
         {error && (
-          <Text id={errorId} className="mt-1.5 text-sm text-error-500" role="alert">
+          <Text nativeID={errorId} className="mt-1.5 text-sm text-error-500" accessibilityRole="alert">
             {error}
           </Text>
         )}
         {helperText && !error && (
-          <Text id={helperId} className="mt-1.5 text-sm text-text-muted">
+          <Text nativeID={helperId} className="mt-1.5 text-sm text-text-muted">
             {helperText}
           </Text>
         )}
@@ -141,11 +160,13 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 
 Textarea.displayName = 'Textarea'
 
-export interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {
+export interface LabelProps {
   required?: boolean
+  className?: string
+  children?: React.ReactNode
 }
 
-export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
+export const Label = React.forwardRef<React.ComponentRef<typeof Text>, LabelProps>(
   ({ className, required, children, ...props }, ref) => (
     <Text
       ref={ref}
@@ -153,41 +174,38 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
       {...props}
     >
       {children}
-      {required && <span className="text-error-500 ml-1" aria-hidden="true">*</span>}
+      {required && <Text className="text-error-500 ml-1">*</Text>}
     </Text>
   )
 )
 
 Label.displayName = 'Label'
 
-export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface CheckboxProps extends TextInputProps {
   label?: string
   description?: string
+  className?: string
 }
 
-export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
+export const Checkbox = React.forwardRef<React.ComponentRef<typeof TextInput>, CheckboxProps>(
   ({ className, label, description, id, ...props }, ref) => {
-    const checkboxId = id || `checkbox-${Math.random().toString(36).substring(2, 9)}`
+    const generatedId = React.useId()
+    const checkboxId = id || `checkbox-${generatedId}`
 
     return (
       <View className="flex items-start gap-3">
         <TextInput
           ref={ref}
-          type="checkbox"
-          id={checkboxId}
+          nativeID={checkboxId}
           className={cn(
             'mt-0.5 h-4 w-4 rounded border-border-primary text-primary-600',
-            'focus:ring-2 focus:ring-primary-500/20 focus:ring-offset-2 focus:ring-offset-bg-primary',
-            'transition-colors cursor-pointer',
             className
           )}
           {...props}
         />
         {label && (
           <View className="text-sm">
-            <Text htmlFor={checkboxId} className="font-medium text-text-primary cursor-pointer">
-              {label}
-            </Text>
+            <Text className="font-medium text-text-primary">{label}</Text>
             {description && (
               <Text className="text-text-muted mt-0.5">{description}</Text>
             )}

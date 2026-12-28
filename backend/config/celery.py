@@ -40,6 +40,11 @@ app.conf.beat_schedule = {
         'task': 'courses.tasks.check_and_generate_certificates',
         'schedule': crontab(hour=6, minute=0, day_of_week=1),
     },
+    # Daily annual renewal reminders at 7 AM UTC
+    'send-renewal-reminders': {
+        'task': 'subscriptions.tasks.send_renewal_reminders',
+        'schedule': crontab(hour=7, minute=0),
+    },
 }
 
 

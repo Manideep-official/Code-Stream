@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
 import { Progress } from '../../components/ui/Progress'
 import { Avatar } from '../../components/ui/Avatar'
-import { MainLayout } from '../../components/layout'
+import { DashboardLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useAuthStore } from '../../store'
 import { Calendar, Trophy, BookOpen, CheckCircle, Clock, Phone, ExternalLink, PlayCircle } from 'lucide-react'
@@ -41,8 +41,8 @@ export function ProfilePage() {
   const hoursLearned = (totalSecondsWatched / 3600).toFixed(1)
 
   return (
-    <MainLayout>
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 max-w-4xl">
+    <DashboardLayout>
+      <div className="max-w-4xl space-y-6">
         {/* Read-Only Learner Profile Header */}
         <Card className="mb-6" padding="none">
           <div className="flex flex-col lg:flex-row lg:items-center gap-6 p-6">
@@ -188,7 +188,7 @@ export function ProfilePage() {
           </TabsContent>
         </Tabs>
       </div>
-    </MainLayout>
+    </DashboardLayout>
   )
 }
 

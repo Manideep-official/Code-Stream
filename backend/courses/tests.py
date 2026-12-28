@@ -261,7 +261,9 @@ class TestOTTPaywallAndWorkflows:
         free_student.refresh_from_db()
         assert free_student.check_password('NewStrongPassword123!')
 
-    def test_sqlite_tag_filter_and_lesson_resource_access(self, api_client, subscriber_student, sample_courses):
+    def test_sqlite_tag_filter_and_lesson_resource_access(self, api_client, subscriber_student, sample_courses, settings):
+        settings.BUNNY_CDN_HOSTNAME = ''
+        settings.BUNNY_CDN_TOKEN_KEY = ''
         course = sample_courses['course1']
         course.tags = ['python', 'backend']
         course.save()
@@ -307,7 +309,11 @@ class TestOTTPaywallAndWorkflows:
             certificate_id='CS-PYT-TESTPDF1',
             final_score=95,
         )
-        res_pdf = api_client.get(f'/api/v1/courses/certificates/{cert.id}/download/')
+        # Sequential integer ID is blocked; random certificate_id downloads PDF
+        res_seq = api_client.get(f'/api/v1/courses/certificates/{cert.id}/download/')
+        assert res_seq.status_code == 404
+
+        res_pdf = api_client.get(f'/api/v1/courses/certificates/{cert.certificate_id}/download/')
         assert res_pdf.status_code == 200
         assert res_pdf['Content-Type'] == 'application/pdf'
         assert res_pdf.content.startswith(b'%PDF-1.4')

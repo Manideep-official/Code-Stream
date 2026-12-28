@@ -134,20 +134,24 @@ export function DashboardLayout({ children, className }: DashboardLayoutProps) {
     <div className={cn('min-h-screen flex flex-col bg-bg-primary text-text-primary', className)}>
       <ScrollProgressBar />
       <Header />
-      <div className="flex-1 flex pt-16">
+      <div className="flex-1 flex flex-col lg:flex-row pt-16 min-w-0">
+        {/* Mobile / tablet horizontal nav */}
+        <div className="lg:hidden border-b border-border-primary bg-bg-secondary/80 overflow-x-auto">
+          <DashboardSidebar mobile />
+        </div>
+        {/* Desktop left sidebar */}
         <aside className="hidden lg:block w-64 bg-bg-secondary/70 border-r border-border-primary min-h-[calc(100vh-4rem)] shrink-0">
           <DashboardSidebar />
         </aside>
-        <main className="flex-1 min-w-0 p-6 lg:p-8" id="main-content">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8" id="main-content">
           <PageTransition>{children}</PageTransition>
         </main>
       </div>
-      <Footer />
     </div>
   )
 }
 
-function DashboardSidebar() {
+function DashboardSidebar({ mobile = false }: { mobile?: boolean }) {
   const location = useLocation()
 
   const navigation = [
@@ -163,7 +167,33 @@ function DashboardSidebar() {
 
   const isActive = (href: string) => {
     if (href === '/dashboard') return location.pathname === '/dashboard'
+    if (href === '/settings') return location.pathname === '/settings' || location.pathname === '/settings/profile'
     return location.pathname.startsWith(href)
+  }
+
+  if (mobile) {
+    return (
+      <nav className="flex items-center gap-1.5 px-3 py-2.5 min-w-max" aria-label="Dashboard navigation">
+        {navigation.map((item) => {
+          const active = isActive(item.href)
+          return (
+            <Link
+              key={item.name}
+              to={item.href}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                active
+                  ? 'bg-primary-100 text-teal-800 border border-primary-300/60'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'
+              )}
+            >
+              <item.icon className={cn('h-3.5 w-3.5', active ? 'text-primary-600' : 'text-text-muted')} aria-hidden="true" />
+              {item.name}
+            </Link>
+          )
+        })}
+      </nav>
+    )
   }
 
   return (

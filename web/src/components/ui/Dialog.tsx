@@ -32,17 +32,17 @@ export const DialogContent = forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { className?: string; size?: 'sm' | 'md' | 'lg' | 'xl' | 'full' }
 >(({ className, size = 'md', children, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay />
+    <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed z-50 bg-bg-card border border-border-primary rounded-xl shadow-xl animate-slide-up',
-        'max-h-[90vh] overflow-y-auto',
-        size === 'sm' && 'max-w-sm w-full mx-4',
-        size === 'md' && 'max-w-md w-full mx-4',
-        size === 'lg' && 'max-w-lg w-full mx-4',
-        size === 'xl' && 'max-w-xl w-full mx-4',
-        size === 'full' && 'max-w-4xl w-full mx-4',
+        'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-bg-card border border-border-primary rounded-xl shadow-xl animate-slide-up',
+        'max-h-[90vh] overflow-y-auto p-6',
+        size === 'sm' && 'max-w-sm w-[calc(100%-2rem)]',
+        size === 'md' && 'max-w-md w-[calc(100%-2rem)]',
+        size === 'lg' && 'max-w-lg w-[calc(100%-2rem)]',
+        size === 'xl' && 'max-w-xl w-[calc(100%-2rem)]',
+        size === 'full' && 'max-w-4xl w-[calc(100%-2rem)]',
         className
       )}
       {...props}
@@ -157,13 +157,13 @@ export function ConfirmDialog({
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
-        <DialogHeader>
+        <DialogHeader className="-mx-6 -mt-6 mb-4">
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {description && (
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription className="mb-4">{description}</DialogDescription>
         )}
-        <DialogFooter>
+        <DialogFooter className="-mx-6 -mb-6 mt-4">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isLoading}>
             {cancelText}
           </Button>

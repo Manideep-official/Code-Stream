@@ -25,3 +25,4 @@ class PlaybackHeartbeatSerializer(serializers.Serializer):
     lesson_id = serializers.IntegerField(required=True)
     position_seconds = serializers.IntegerField(required=False, default=0, min_value=0)
     watch_time_delta = serializers.IntegerField(required=False, default=0, min_value=0)
+    duration_seconds = serializers.IntegerField(required=False, default=0, min_value=0)

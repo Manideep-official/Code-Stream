@@ -65,10 +65,8 @@ export function CourseDetailPage() {
   const enrollment = enrollmentsList.find((e: any) => e.course?.slug === slug)
 
   useEffect(() => {
-    if (enrollment || course?.is_enrolled) {
-      setEnrolled(true)
-    }
-  }, [enrollment, course?.is_enrolled])
+    setEnrolled(Boolean(enrollment || course?.is_enrolled))
+  }, [slug, enrollment, course?.is_enrolled])
 
   const handleEnroll = async () => {
     if (!isAuthenticated) {
@@ -100,6 +98,16 @@ export function CourseDetailPage() {
     try {
       if (resource.id) {
         const res = await api.downloadResource(resource.id)
+        if (res?.blob) {
+          const url = URL.createObjectURL(res.blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = res.filename || `${resource.title}.txt`
+          a.click()
+          URL.revokeObjectURL(url)
+          toast.success('Resource downloaded')
+          return
+        }
         if (res?.data?.download_url) {
           window.open(res.data.download_url, '_blank', 'noopener,noreferrer')
           return
@@ -227,7 +235,7 @@ export function CourseDetailPage() {
               )}
             </div>
 
-            {/* Right CTA / OTT Access Sidebar */}
+            {/* Right CTA / Access Sidebar */}
             <div className="space-y-4">
               <Card className="sticky top-24 p-6">
                 <div className="space-y-4">
@@ -249,7 +257,7 @@ export function CourseDetailPage() {
                     ) : (
                       <>
                         <Badge variant="success" className="w-full justify-center py-1">
-                          All-Access OTT Subscription Active
+                          All-Access Membership Active
                         </Badge>
                         <Button className="w-full" size="lg" onClick={handleEnroll} isLoading={enrolling}>
                           Enroll & Start Course
@@ -264,10 +272,10 @@ export function CourseDetailPage() {
                       <div className="p-4 rounded-xl bg-teal-50 border border-teal-200">
                         <div className="flex items-center gap-2 text-teal-800 font-bold text-sm mb-1">
                           <Sparkles className="h-4 w-4 text-primary-600" />
-                          OTT All-Access Required
+                          All-Access Membership Required
                         </div>
                         <p className="text-xs text-text-secondary">
-                          Subscribe once to unlock this course plus every other language track on CodeStream.
+                          Subscribe once to unlock this course plus every other language track on MadhuTechSkill.
                         </p>
                       </div>
                       <Button className="w-full" size="lg" asChild>

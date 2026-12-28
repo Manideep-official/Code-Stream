@@ -124,7 +124,7 @@ def local_stream_video(request, lesson_id: int):
         return HttpResponse('Signed stream URL expired or invalid', status=403)
 
     try:
-        lesson = Lesson.objects.select_related('module__course').get(id=lesson_id)
+        lesson = Lesson.objects.select_related('module__course').get(id=lesson_id, is_published=True)
     except Lesson.DoesNotExist:
         return HttpResponse('Lesson not found', status=404)
 
@@ -187,6 +187,14 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
                 }
             }, status=status.HTTP_403_FORBIDDEN)
 
+        bunny_ready = _bunny_configured()
+        media_path = lesson.hls_playlist_path or lesson.video_s3_key
+        if bunny_ready and not media_path:
+            return Response({
+                'success': False,
+                'error': {'code': 'no_video', 'message': 'Video not available for this lesson'}
+            }, status=status.HTTP_404_NOT_FOUND)
+
         device_id = _device_fingerprint(request)
         if not _register_active_stream(request.user.id, device_id):
             return Response({
@@ -197,7 +205,7 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
                 }
             }, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
-        if not _bunny_configured():
+        if not bunny_ready:
             token, exp = sign_local_stream_token(lesson.id, request.user.id, expire_minutes)
             local_url = request.build_absolute_uri(
                 f"/api/v1/media/local-stream/{lesson.id}/?token={token}&exp={exp}&uid={request.user.id}"
@@ -216,13 +224,6 @@ class MediaStreamingViewSet(viewsets.GenericViewSet):
                     }
                 }
             })
-
-        media_path = lesson.hls_playlist_path or lesson.video_s3_key
-        if not media_path:
-            return Response({
-                'success': False,
-                'error': {'code': 'no_video', 'message': 'Video not available for this lesson'}
-            }, status=status.HTTP_404_NOT_FOUND)
 
         try:
             signer = BunnyStreamSigner()
@@ -272,6 +273,7 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
         lesson_id = serializer.validated_data['lesson_id']
         position_seconds = serializer.validated_data.get('position_seconds', 0)
         watch_time_delta = min(serializer.validated_data.get('watch_time_delta', 0), 30)
+        reported_duration = serializer.validated_data.get('duration_seconds', 0)
 
         try:
             lesson = Lesson.objects.select_related('module__course').get(id=lesson_id, is_published=True)
@@ -286,6 +288,12 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
                 'success': False,
                 'error': {'code': 'subscription_required', 'message': 'Active subscription required'}
             }, status=status.HTTP_403_FORBIDDEN)
+
+        # Backfill missing lesson duration automatically from the real video metadata
+        if reported_duration > 0 and (lesson.duration_seconds or 0) == 0:
+            lesson.duration_seconds = reported_duration
+            lesson.save(update_fields=['duration_seconds', 'updated_at'])
+            lesson.module.course.update_counts()
 
         device_id = _device_fingerprint(request)
         if not _register_active_stream(request.user.id, device_id):
@@ -317,11 +325,18 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
         """Mark lesson as completed."""
         from courses.models import UserProgress
 
-        lesson_id = request.data.get('lesson_id')
-        if not lesson_id:
+        raw_lesson_id = request.data.get('lesson_id')
+        if raw_lesson_id is None or raw_lesson_id == '':
             return Response({
                 'success': False,
                 'error': {'code': 'missing_lesson', 'message': 'lesson_id required'}
+            }, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            lesson_id = int(raw_lesson_id)
+        except (TypeError, ValueError):
+            return Response({
+                'success': False,
+                'error': {'code': 'invalid_lesson', 'message': 'lesson_id must be an integer'}
             }, status=status.HTTP_400_BAD_REQUEST)
 
         try:

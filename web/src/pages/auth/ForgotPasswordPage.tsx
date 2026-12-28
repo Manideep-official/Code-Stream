@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
 import { api } from '../../services/api'
@@ -15,10 +16,8 @@ export function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const sendResetRequest = async () => {
     setError('')
-
     if (!email) {
       setError('Email is required')
       return
@@ -30,7 +29,7 @@ export function ForgotPasswordPage() {
 
     setIsLoading(true)
     try {
-      const response = await api.post('/auth/request_password_reset/', { email })
+      const response = await api.post('/auth/request_password_reset/', { email: email.trim() })
       if (response.success) {
         setSubmitted(true)
         toast.success('If the email exists, a password reset link has been sent')
@@ -43,6 +42,11 @@ export function ForgotPasswordPage() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await sendResetRequest()
   }
 
   if (submitted) {
@@ -59,7 +63,7 @@ export function ForgotPasswordPage() {
           <Button variant="outline" asChild>
             <Link to="/login">Back to Sign In</Link>
           </Button>
-          <Button variant="ghost" onClick={() => setSubmitted(false)}>
+          <Button variant="ghost" onClick={sendResetRequest} isLoading={isLoading}>
             Resend Email
           </Button>
         </div>
@@ -70,12 +74,8 @@ export function ForgotPasswordPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold text-text-primary mb-6">
-          <svg className="h-10 w-10 text-primary-500" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="currentColor" />
-            <path d="M8 16L14 22L24 10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>CodeStream</span>
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+          <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Forgot password?</h1>
         <p className="text-text-secondary mt-2">Enter your email and we'll send you a reset link</p>

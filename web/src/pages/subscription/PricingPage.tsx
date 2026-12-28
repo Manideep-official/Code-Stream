@@ -24,7 +24,7 @@ import toast from 'react-hot-toast'
 
 const features = [
   { icon: BookOpen, title: 'All-Access Library', description: 'Every programming track across C, Python, Java, JavaScript & more.' },
-  { icon: Zap, title: 'OTT Streaming Experience', description: 'Adaptive playback, speed controls, progress sync, and resume anywhere.' },
+  { icon: Zap, title: 'Adaptive Video Playback', description: 'Smooth HD streaming, speed controls, progress sync, and seamless resume.' },
   { icon: Code, title: 'Code-First Learning', description: 'Syntax-ready code snippets, downloadable resources, and quizzes.' },
   { icon: Award, title: 'Verified Certificates', description: 'Cryptographically verifiable certificates issued automatically on completion.' },
   { icon: Globe, title: 'Cross-Platform Sync', description: 'Start on desktop, continue seamlessly across devices.' },
@@ -34,7 +34,7 @@ const features = [
 const faqs = [
   {
     q: 'Does one subscription really unlock all courses?',
-    a: 'Yes! CodeStream operates strictly on an OTT membership model. Once subscribed, you gain full access to every course, module, quiz, and certificate — zero individual course purchases.',
+    a: 'Yes. One MadhuTechSkill membership unlocks every published course, module, quiz, lab file, and certificate—with zero individual course purchases.',
   },
   {
     q: 'Can I cancel anytime?',
@@ -103,13 +103,13 @@ export function PricingPage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl">
           <Badge variant="primary" size="lg" className="mb-5">
             <Zap className="h-4 w-4" />
-            All-Access OTT Membership • Cancel Anytime
+            All-Access Membership · Cancel Anytime
           </Badge>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-navy-900 mb-5">
             Simple, Transparent <span className="text-primary-600">Pricing</span>
           </h1>
           <p className="text-lg text-text-muted max-w-2xl mx-auto">
-            One subscription. Unlimited access to every programming course, interactive quiz, and certificate on CodeStream.
+            One subscription. Unlimited access to every programming course, interactive quiz, and certificate on MadhuTechSkill.
           </p>
         </div>
       </div>
@@ -148,7 +148,7 @@ export function PricingPage() {
               ))}
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 gap-8 mb-20">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-20 pt-4">
               {plans.map((plan: any) => {
                 const isSelectedCycle =
                   (billingCycle === 'annual' && plan.interval === 'year') ||
@@ -157,25 +157,27 @@ export function PricingPage() {
                   <Card
                     key={plan.id}
                     className={cn(
-                      'relative flex flex-col p-8 transition-all',
-                      (plan.is_popular || isSelectedCycle) && 'border-2 border-primary-600 shadow-lg'
+                      'relative overflow-visible flex flex-col p-6 sm:p-8 h-full transition-all',
+                      isSelectedCycle && 'border-2 border-primary-600 shadow-lg ring-1 ring-primary-500/15'
                     )}
                   >
                     {plan.is_popular && (
-                      <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                        <Badge variant="primary" size="lg">Most Popular</Badge>
+                      <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
+                        <Badge variant="primary" size="md" className="shadow-sm border border-primary-300/60">
+                          Most Popular
+                        </Badge>
                       </div>
                     )}
 
                     <div className="mb-6">
                       <h3 className="text-xl font-bold text-navy-900">{plan.name}</h3>
                       <div className="flex items-baseline gap-1 mt-3">
-                        <span className="text-4xl font-extrabold text-navy-900">{formatPrice(Number(plan.price))}</span>
+                        <span className="text-4xl font-extrabold text-navy-900">{formatPrice(Number(plan.price), plan.currency || 'INR')}</span>
                         <span className="text-text-muted">/{plan.interval === 'year' ? 'year' : 'month'}</span>
                       </div>
                       {plan.interval === 'year' && (
                         <p className="text-sm text-primary-700 font-medium mt-1">
-                          {formatPrice(Number(plan.price) / 12)}/mo billed annually
+                          {formatPrice(Number(plan.price) / 12, plan.currency || 'INR')}/mo billed annually
                         </p>
                       )}
                       {plan.description && (
@@ -199,7 +201,7 @@ export function PricingPage() {
                     ) : (
                       <Button
                         className="w-full"
-                        variant={plan.is_popular ? 'primary' : 'outline'}
+                        variant={isSelectedCycle ? 'primary' : 'outline'}
                         size="lg"
                         isLoading={subscribingId === plan.id}
                         onClick={() => handleSubscribe(plan)}
