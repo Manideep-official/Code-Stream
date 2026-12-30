@@ -5,8 +5,9 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
-import { MainLayout } from '../../components/layout'
+import { AppShell } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
+import { useAuthStore } from '../../store'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ChevronDown, Search, PlayCircle, Clock, CheckCircle } from 'lucide-react'
 import { formatDurationShort, cn } from '../../lib/utils'
@@ -15,6 +16,7 @@ const languages = ['Python', 'JavaScript', 'TypeScript', 'Java', 'C', 'C++', 'Go
 const levels = ['Beginner', 'Intermediate', 'Advanced']
 
 export function CourseCatalogPage() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') || ''
   const selectedLanguage = searchParams.get('language') || ''
@@ -57,18 +59,23 @@ export function CourseCatalogPage() {
   const totalCount = data?.count || 0
 
   return (
-    <MainLayout>
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <AppShell>
+      <div className={cn(isAuthenticated ? 'space-y-6' : 'container mx-auto px-4 sm:px-6 lg:px-8 py-8')}>
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-2">Course Catalog</h1>
+        <div className={cn(!isAuthenticated && 'mb-8')}>
+          {isAuthenticated && (
+            <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
+              Explore
+            </p>
+          )}
+          <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-1.5">Course Catalog</h1>
           <p className="text-text-secondary">
             Explore {totalCount} structured {totalCount === 1 ? 'track' : 'tracks'} with hands-on lessons, labs, and assessments
           </p>
         </div>
 
         {/* Filters */}
-        <Card className="mb-6" padding="md">
+        <Card className={cn(!isAuthenticated && 'mb-6')} padding="md">
           <div className="flex flex-col lg:flex-row lg:items-center gap-4">
             {/* Search */}
             <div className="relative flex-1 max-w-md">
@@ -173,7 +180,7 @@ export function CourseCatalogPage() {
 
         {/* Courses Grid */}
         {isLoading && !courses.length ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
             {[...Array(8)].map((_, i) => (
               <Card key={i} className="animate-pulse">
                 <div className="aspect-video bg-bg-tertiary rounded-lg mb-4" />
@@ -194,7 +201,7 @@ export function CourseCatalogPage() {
         ) : (
           <>
             {viewMode === 'grid' ? (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
                 {courses.map((course) => (
                   <CourseCard key={course.id} course={course} />
                 ))}
@@ -221,7 +228,7 @@ export function CourseCatalogPage() {
           </>
         )}
       </div>
-    </MainLayout>
+    </AppShell>
   )
 }
 
@@ -289,8 +296,8 @@ function CourseCard({ course }: { course: any }) {
 
 function CourseListItem({ course }: { course: any }) {
   return (
-    <Card className="group flex flex-row gap-6 p-4 hover:border-primary-500/50 transition-all">
-      <Link to={`/courses/${course.slug}`} className="block relative w-48 h-27 flex-shrink-0 rounded-lg overflow-hidden bg-bg-tertiary">
+    <Card className="group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 hover:border-primary-500/50 transition-all">
+      <Link to={`/courses/${course.slug}`} className="block relative w-full sm:w-48 aspect-video sm:aspect-auto sm:h-27 flex-shrink-0 rounded-lg overflow-hidden bg-bg-tertiary">
         {course.thumbnail_url ? (
           <img src={course.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />
         ) : (

@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { TextLoader } from '../../components/ui/TextLoader'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import { safeRedirectPath } from '../../lib/utils'
-import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle, AlertCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
@@ -31,8 +32,8 @@ export function OAuthCallbackPage() {
 
       if (error) {
         setStatus('error')
-        setErrorMessage(error === 'access_denied' 
-          ? 'You denied the authorization request.' 
+        setErrorMessage(error === 'access_denied'
+          ? 'You denied the authorization request.'
           : `Authentication failed: ${error}`)
         return
       }
@@ -79,11 +80,10 @@ export function OAuthCallbackPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-primary px-4">
         <Card className="text-center p-12 max-w-md w-full mx-4">
-          <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-primary-500/20 flex items-center justify-center">
-            <Loader2 className="h-8 w-8 text-primary-500 animate-spin" />
+          <div className="mb-5">
+            <TextLoader text="Completing sign-in" variant="ocean" />
           </div>
-          <h2 className="text-2xl font-bold text-text-primary mb-2">Completing Sign In</h2>
-          <p className="text-text-secondary">Please wait while we authenticate you...</p>
+          <p className="text-sm text-text-secondary">Please wait while we authenticate you...</p>
         </Card>
       </div>
     )
@@ -118,9 +118,8 @@ export function OAuthCallbackPage() {
           <CheckCircle className="h-8 w-8 text-success-500" />
         </div>
         <h2 className="text-2xl font-bold text-text-primary mb-2">Welcome Back!</h2>
-        <p className="text-text-secondary mb-6">Redirecting you to your dashboard...</p>
-        <div className="w-16 h-16 mx-auto rounded-full bg-primary-500/20 flex items-center justify-center">
-          <Loader2 className="h-8 w-8 text-primary-500 animate-spin" />
+        <div className="mt-4">
+          <TextLoader text="Redirecting to dashboard" variant="ocean" />
         </div>
       </Card>
     </div>

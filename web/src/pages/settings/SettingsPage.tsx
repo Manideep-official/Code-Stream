@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Ta
 import { DashboardLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { User, Mail, Phone, Lock, Bell, Palette, Save, ShieldCheck, KeyRound, Eye, EyeOff } from 'lucide-react'
+import { User, Mail, Phone, Lock, Bell, Palette, Save, KeyRound, Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export function SettingsPage() {
@@ -119,7 +119,7 @@ export function SettingsPage() {
       <div className="max-w-4xl space-y-6">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-primary">Settings</h1>
-          <p className="text-text-secondary">View your registered account details, playback preferences, and security settings</p>
+          <p className="text-text-secondary">Manage your account preferences, notifications, and security</p>
         </div>
 
         <Tabs defaultValue="account" className="w-full">
@@ -132,31 +132,22 @@ export function SettingsPage() {
 
           <TabsContent value="account" className="mt-6">
             <Card>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-border-primary">
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-500 to-navy-900 flex items-center justify-center text-white font-bold text-xl">
-                    {user?.first_name?.[0] || user?.email?.[0] || 'U'}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-bold text-navy-900">{user?.full_name || user?.email}</h2>
-                      <Badge variant={hasActiveSubscription ? 'success' : 'outline'}>
-                        {hasActiveSubscription ? 'Subscribed Member' : 'Viewer'}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-text-muted">{user?.email}</p>
-                  </div>
+              <div className="flex items-center gap-4 pb-6 mb-6 border-b border-border-primary">
+                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-500 to-navy-900 flex items-center justify-center text-white font-bold text-xl shrink-0">
+                  {user?.first_name?.[0] || user?.email?.[0] || 'U'}
                 </div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted bg-bg-secondary px-3 py-1.5 rounded-full border border-border-primary">
-                  <ShieldCheck className="h-4 w-4 text-primary-600" />
-                  Identity Locked at Registration
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-bold text-navy-900 truncate">{user?.full_name || user?.email}</h2>
+                    <Badge variant={hasActiveSubscription ? 'success' : 'outline'}>
+                      {hasActiveSubscription ? 'Pro Member' : 'Free'}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-text-muted truncate">{user?.email}</p>
                 </div>
               </div>
 
               <div className="space-y-4">
-                <p className="text-sm text-text-secondary bg-bg-secondary border border-border-primary rounded-xl px-4 py-3">
-                  Your initial account details (First Name, Last Name, Email, and Mobile Number) are permanent for platform security and cannot be modified.
-                </p>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <Input
                     label="First Name"

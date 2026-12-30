@@ -7,6 +7,7 @@ import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { OtpInput } from '../../components/ui/OtpInput'
+import { TextLoader } from '../../components/ui/TextLoader'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import toast from 'react-hot-toast'
@@ -160,12 +161,9 @@ export function VerifyEmailPage() {
 
   if (isLoading && !error) {
     return (
-      <div className="w-full max-w-md mx-auto text-center">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-primary-500/20 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent" />
-        </div>
-        <h1 className="text-2xl font-bold text-text-primary mb-2">Verifying your email...</h1>
-        <p className="text-text-secondary">Please wait while we verify your account</p>
+      <div className="w-full max-w-md mx-auto text-center py-8">
+        <TextLoader text="Verifying your email" variant="ocean" className="mb-3" />
+        <p className="text-sm text-text-secondary">Please wait while we verify your account</p>
       </div>
     )
   }

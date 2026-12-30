@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
-import { MainLayout } from '../../components/layout'
+import { AppShell } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useAuthStore } from '../../store'
 import {
@@ -98,25 +98,46 @@ export function PricingPage() {
   }
 
   return (
-    <MainLayout>
-      <div className="hero-gradient border-b border-border-primary py-16">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl">
-          <Badge variant="primary" size="lg" className="mb-5">
-            <Zap className="h-4 w-4" />
-            All-Access Membership · Cancel Anytime
-          </Badge>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-navy-900 mb-5">
-            Simple, Transparent <span className="text-primary-600">Pricing</span>
-          </h1>
-          <p className="text-lg text-text-muted max-w-2xl mx-auto">
-            One subscription. Unlimited access to every programming course, interactive quiz, and certificate on MadhuTechSkill.
-          </p>
-        </div>
-      </div>
+    <AppShell>
+      <div className={cn(isAuthenticated && 'space-y-8')}>
+        {isAuthenticated ? (
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-primary-600 font-semibold mb-1">
+                Membership
+              </p>
+              <h1 className="text-3xl font-bold text-text-primary">Plans & Pricing</h1>
+              <p className="text-text-secondary mt-1">
+                One subscription unlocks every course, quiz, lab file, and certificate.
+              </p>
+            </div>
+            {hasActiveSubscription && (
+              <Badge variant="success" size="lg" className="gap-1.5 self-start sm:self-auto">
+                <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                Active Membership
+              </Badge>
+            )}
+          </div>
+        ) : (
+          <div className="hero-gradient border-b border-border-primary py-16">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl">
+              <Badge variant="primary" size="lg" className="mb-5">
+                <Zap className="h-4 w-4" />
+                All-Access Membership · Cancel Anytime
+              </Badge>
+              <h1 className="text-4xl sm:text-5xl font-extrabold text-navy-900 mb-5">
+                Simple, Transparent <span className="text-primary-600">Pricing</span>
+              </h1>
+              <p className="text-lg text-text-muted max-w-2xl mx-auto">
+                One subscription. Unlimited access to every programming course, interactive quiz, and certificate on MadhuTechSkill.
+              </p>
+            </div>
+          </div>
+        )}
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8 py-14')}>
         {/* Billing Toggle */}
-        <div className="max-w-md mx-auto mb-12">
+        <div className={cn('max-w-md mx-auto', isAuthenticated ? 'mb-8' : 'mb-12')}>
           <div className="bg-bg-secondary border border-border-primary rounded-xl p-1.5 flex">
             <button
               onClick={() => setBillingCycle('monthly')}
@@ -263,6 +284,7 @@ export function PricingPage() {
           </div>
         </div>
       </div>
-    </MainLayout>
+      </div>
+    </AppShell>
   )
 }

@@ -1,7 +1,7 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from '../utils/authStorage'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
 const DEVICE_ID_KEY = 'codestream_device_id'
 
 function getDeviceId(): string {

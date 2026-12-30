@@ -116,48 +116,6 @@ const courseCategories = [
   { name: 'JavaScript', filter: 'JavaScript', description: 'TypeScript, React & resilient UI patterns', icon: Braces, code: 'TS' },
 ]
 
-const howItWorksSteps = [
-  {
-    step: '01',
-    title: 'Create your account',
-    description: 'Sign up in under a minute and preview open lessons across every engineering track.',
-  },
-  {
-    step: '02',
-    title: 'Activate your membership',
-    description: 'One Monthly or Annual plan unlocks the entire curriculum, labs, assessments, and certificates.',
-  },
-  {
-    step: '03',
-    title: 'Learn, practice & certify',
-    description: 'Track watch progress in real time, pass assessments, and download verifiable PDF credentials.',
-  },
-]
-
-const testimonials = [
-  {
-    name: 'Sarah Chen',
-    role: 'Staff Software Engineer',
-    content:
-      "MadhuTechSkill's unified membership removed every friction point. I moved straight from test automation into backend architecture without buying another course.",
-    avatar: 'SC',
-  },
-  {
-    name: 'Marcus Johnson',
-    role: 'Systems Developer',
-    content:
-      'The focused player layout, speed controls, and side-by-side code references make deep technical study genuinely enjoyable.',
-    avatar: 'MJ',
-  },
-  {
-    name: 'Priya Sharma',
-    role: 'Full-Stack Lead',
-    content:
-      'Publicly verifiable PDF certificates gave our engineering team a reliable way to showcase verified skill milestones.',
-    avatar: 'PS',
-  },
-]
-
 export function HomePage() {
   const { isAuthenticated, hasActiveSubscription } = useAuthStore()
   const [activeTrackIdx, setActiveTrackIdx] = useState(0)
@@ -180,12 +138,9 @@ export function HomePage() {
     <div className="min-h-screen bg-bg-primary text-text-primary overflow-x-clip">
       {/* Hero Section */}
       <section className="hero-gradient editorial-grid relative py-16 sm:py-20 lg:py-24 border-b border-border-primary">
-        <motion.div
+        <div
           aria-hidden="true"
-          animate={{ y: [0, -14, 0], x: [0, 8, 0] }}
-          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-24 right-10 w-80 h-80 rounded-full opacity-20 blur-3xl"
-          style={{ background: '#08a89b' }}
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(8,168,155,0.05),transparent_55%)]"
         />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
@@ -278,7 +233,7 @@ export function HomePage() {
                     <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-success-500/80 shrink-0" />
                     <span className="ml-2 font-mono text-xs text-navy-200 truncate">{activeTrack.file}</span>
                   </div>
-                  <span className="font-mono text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30 whitespace-nowrap">
+                  <span className="font-mono text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15 whitespace-nowrap">
                     {activeTrack.badge}
                   </span>
                 </div>
@@ -299,7 +254,7 @@ export function HomePage() {
                         <motion.span
                           layoutId="hero-code-tab"
                           transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                          className="absolute inset-0 rounded-lg bg-teal-300"
+                          className="absolute inset-0 rounded-lg bg-white"
                         />
                       )}
                       <span className="relative z-10">{track.label}</span>
@@ -308,7 +263,7 @@ export function HomePage() {
                 </div>
 
                 {/* Animated code view */}
-                <div className="p-4 sm:p-5 min-h-[190px] sm:min-h-[210px] font-mono text-xs sm:text-[13px] leading-relaxed text-[#dff8f4] overflow-x-auto">
+                <div className="p-4 sm:p-5 min-h-[190px] sm:min-h-[210px] font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 overflow-x-auto">
                   <AnimatePresence mode="wait">
                     <motion.pre
                       key={activeTrack.key}
@@ -326,7 +281,7 @@ export function HomePage() {
                 {/* Bottom status bar */}
                 <div className="px-4 sm:px-5 py-3 border-t border-navy-800 bg-navy-900/70 flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-xs">
                   <div className="flex items-center gap-2 text-navy-200 min-w-0">
-                    <Code2 className="h-4 w-4 text-teal-400 shrink-0" />
+                    <Code2 className="h-4 w-4 text-slate-300 shrink-0" />
                     <span className="truncate">
                       {hasActiveSubscription
                         ? 'All-Access Active — full tracks unlocked'
@@ -335,7 +290,7 @@ export function HomePage() {
                   </div>
                   <Link
                     to={`/courses/${activeTrack.slug}`}
-                    className="inline-flex items-center gap-1 text-teal-300 font-semibold hover:text-white transition-colors shrink-0"
+                    className="inline-flex items-center gap-1 text-slate-200 font-semibold hover:text-white transition-colors shrink-0"
                   >
                     Open Track <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -499,36 +454,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* How It Works */}
-      <section className="py-16 lg:py-20 bg-bg-secondary border-y border-border-primary" id="how-it-works">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Reveal className="text-center mb-14">
-            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
-              Workflow
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
-              How MadhuTechSkill works
-            </h2>
-          </Reveal>
-
-          <StaggerGrid className="grid md:grid-cols-3 gap-8">
-            {howItWorksSteps.map((item) => (
-              <StaggerItem key={item.step}>
-                <div className="p-7 rounded-2xl bg-bg-card border border-border-primary h-full">
-                  <span className="font-mono text-sm font-bold text-primary-600 inline-block px-3 py-1 rounded-full bg-teal-100 mb-5">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="font-display text-xl font-bold text-text-primary mb-2">{item.title}</h3>
-                  <p className="text-text-muted text-sm leading-relaxed">{item.description}</p>
-                </div>
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
-        </div>
-      </section>
-
       {/* Pricing */}
-      <section className="py-16 lg:py-22 bg-bg-primary">
+      <section className="py-16 lg:py-22 bg-bg-secondary border-y border-border-primary">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
@@ -546,27 +473,27 @@ export function HomePage() {
             {(plans.length > 0
               ? plans
               : [
-                  {
-                    id: 1,
-                    name: 'Monthly All-Access',
-                    price: 99,
-                    currency: 'INR',
-                    interval: 'month',
-                    is_popular: false,
-                    description: 'Unlimited access to all courses, modules, and certificates.',
-                    features: ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads'],
-                  },
-                  {
-                    id: 2,
-                    name: 'Annual Pro (Save 16%)',
-                    price: 999,
-                    currency: 'INR',
-                    interval: 'year',
-                    is_popular: true,
-                    description: 'Full-year unlimited access across all languages. Best value.',
-                    features: ['all_courses', 'all_quizzes', 'verified_certificates', 'priority_support'],
-                  },
-                ]
+                {
+                  id: 1,
+                  name: 'Monthly All-Access',
+                  price: 99,
+                  currency: 'INR',
+                  interval: 'month',
+                  is_popular: false,
+                  description: 'Unlimited access to all courses, modules, and certificates.',
+                  features: ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads'],
+                },
+                {
+                  id: 2,
+                  name: 'Annual Pro (Save 16%)',
+                  price: 999,
+                  currency: 'INR',
+                  interval: 'year',
+                  is_popular: true,
+                  description: 'Full-year unlimited access across all languages. Best value.',
+                  features: ['all_courses', 'all_quizzes', 'verified_certificates', 'priority_support'],
+                },
+              ]
             ).map((plan: any) => (
               <Reveal key={plan.id || plan.name} className="h-full">
                 <Card
@@ -612,36 +539,6 @@ export function HomePage() {
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section className="py-16 bg-bg-secondary border-t border-border-primary">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Reveal className="text-center mb-12">
-            <h2 className="font-display text-3xl font-bold text-text-primary mb-3">Trusted by Developers</h2>
-            <p className="text-text-muted max-w-xl mx-auto">
-              What engineers say after switching to MadhuTechSkill.
-            </p>
-          </Reveal>
-          <StaggerGrid className="grid md:grid-cols-3 gap-6">
-            {testimonials.map((t, index) => (
-              <StaggerItem key={index}>
-                <Card className="h-full p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-display font-bold">
-                      {t.avatar}
-                    </div>
-                    <div>
-                      <p className="font-bold text-text-primary text-sm">{t.name}</p>
-                      <p className="text-xs text-text-muted">{t.role}</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-text-secondary leading-relaxed">"{t.content}"</p>
-                </Card>
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
         </div>
       </section>
 

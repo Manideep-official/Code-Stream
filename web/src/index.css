@@ -110,12 +110,18 @@ body {
   transition: background-color 280ms var(--ease-editorial), color 280ms var(--ease-editorial);
 }
 
-h1, h2, h3, h4, .font-display {
+h1,
+h2,
+h3,
+h4,
+.font-display {
   font-family: var(--font-display);
   letter-spacing: -0.025em;
 }
 
-code, pre, .font-mono {
+code,
+pre,
+.font-mono {
   font-family: var(--font-mono);
 }
 
@@ -127,9 +133,9 @@ code, pre, .font-mono {
   background-size: 40px 40px;
 }
 
-/* Hero Gradient Surface */
+/* Hero Gradient Surface (clean, no neon glow) */
 .hero-gradient {
-  background: linear-gradient(135deg, #f0fbfa 0%, #f4f9fc 55%, #eaf2f8 100%);
+  background: linear-gradient(135deg, #f4f9fc 0%, #f7fbfa 60%, #edf4f7 100%);
 }
 
 .cta-navy-banner {
@@ -199,13 +205,13 @@ code, pre, .font-mono {
   padding: 0 0.35rem;
 }
 
-.video-js .vjs-control-bar > .vjs-control {
+.video-js .vjs-control-bar>.vjs-control {
   height: 100%;
   display: flex;
   align-items: center;
 }
 
-.video-js .vjs-control-bar > .vjs-time-control {
+.video-js .vjs-control-bar>.vjs-time-control {
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -236,7 +242,7 @@ code, pre, .font-mono {
 
 .video-js .vjs-slider:hover .vjs-play-progress,
 .video-js .vjs-slider:hover .vjs-volume-level {
-  background-color: #3cd0be !important;
+  background-color: #07877e !important;
 }
 
 .video-js .vjs-big-play-button {
@@ -294,37 +300,79 @@ code, pre, .font-mono {
 
 /* Editorial Keyframes */
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slide-down {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes float-slow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes shimmer-sweep {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
-.animate-fade-in { animation: fade-in 320ms var(--ease-editorial) both; }
-.animate-slide-up { animation: slide-up 380ms var(--ease-editorial) both; }
-.animate-slide-down { animation: slide-down 280ms var(--ease-editorial) both; }
-.animate-float-slow { animation: float-slow 6s ease-in-out infinite; }
+.animate-fade-in {
+  animation: fade-in 320ms var(--ease-editorial) both;
+}
+
+.animate-slide-up {
+  animation: slide-up 380ms var(--ease-editorial) both;
+}
+
+.animate-slide-down {
+  animation: slide-down 280ms var(--ease-editorial) both;
+}
+
+.animate-float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
 
 .gradient-text {
-  background: linear-gradient(120deg, #08a89b 0%, #07877e 55%, #3cd0be 100%);
+  background: linear-gradient(120deg, #08a89b 0%, #07877e 60%, #065f58 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -340,13 +388,19 @@ textarea {
 
 /* Print Styles for Verified Certificates */
 @media print {
-  header, footer, aside, .no-print {
+
+  header,
+  footer,
+  aside,
+  .no-print {
     display: none !important;
   }
+
   body {
     background: #ffffff !important;
     color: #102a43 !important;
   }
+
   .print-certificate {
     box-shadow: none !important;
     border: 3px solid #102a43 !important;
@@ -355,6 +409,23 @@ textarea {
   }
 }
 
-.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

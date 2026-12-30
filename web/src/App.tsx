@@ -29,6 +29,7 @@ import { SubscriptionSuccessPage } from './pages/subscription/SubscriptionSucces
 import { PricingPage } from './pages/subscription/PricingPage'
 import { InfoPage } from './pages/InfoPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { TextLoader } from './components/ui/TextLoader'
 import { useAuthStore } from './store'
 
 function ProtectedRoute() {
@@ -38,7 +39,7 @@ function ProtectedRoute() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-primary">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent" />
+        <TextLoader text="Loading your workspace" variant="ocean" />
       </div>
     )
   }

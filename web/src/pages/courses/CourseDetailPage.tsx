@@ -7,7 +7,7 @@ import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
 import { Progress } from '../../components/ui/Progress'
-import { MainLayout } from '../../components/layout'
+import { AppShell } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store'
@@ -18,6 +18,7 @@ import {
   CheckCircle,
   Trophy,
   Tag,
+  ArrowLeft,
   ChevronRight,
   Lock,
   AlertCircle,
@@ -132,8 +133,8 @@ export function CourseDetailPage() {
 
   if (isLoading) {
     return (
-      <MainLayout>
-        <div className="container mx-auto px-4 py-8">
+      <AppShell>
+        <div className={cn(!isAuthenticated && 'container mx-auto px-4 py-8')}>
           <div className="animate-pulse space-y-8">
             <div className="grid lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2 space-y-6">
@@ -147,20 +148,20 @@ export function CourseDetailPage() {
             </div>
           </div>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 
   if (error || !course) {
     return (
-      <MainLayout>
-        <div className="container mx-auto px-4 py-16 text-center">
+      <AppShell>
+        <div className={cn('py-16 text-center', !isAuthenticated && 'container mx-auto px-4')}>
           <AlertCircle className="h-16 w-16 mx-auto text-text-muted mb-4" />
           <h1 className="text-2xl font-bold text-navy-900 mb-2">Course Not Found</h1>
           <p className="text-text-muted mb-6">The course you're looking for doesn't exist or has been removed.</p>
           <Button asChild><Link to="/courses">Browse Courses</Link></Button>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 
@@ -177,10 +178,26 @@ export function CourseDetailPage() {
   )
 
   return (
-    <MainLayout>
-      <div className="bg-bg-secondary border-b border-border-primary py-10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-3 gap-8 items-start">
+    <AppShell>
+      <div className={cn(isAuthenticated ? 'space-y-6' : '')}>
+        <div
+          className={cn(
+            isAuthenticated
+              ? 'space-y-4'
+              : 'bg-bg-secondary border-b border-border-primary py-10'
+          )}
+        >
+          <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8')}>
+            {isAuthenticated && (
+              <Link
+                to="/courses"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-primary-600 transition-colors mb-4"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Catalog
+              </Link>
+            )}
+            <div className="grid lg:grid-cols-3 gap-8 items-start">
             {/* Left Overview */}
             <div className="lg:col-span-2 space-y-6">
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-navy-900 border border-border-primary shadow-md">
@@ -237,7 +254,7 @@ export function CourseDetailPage() {
 
             {/* Right CTA / Access Sidebar */}
             <div className="space-y-4">
-              <Card className="sticky top-24 p-6">
+              <Card className={cn('p-6', isAuthenticated ? 'sticky top-6' : 'sticky top-24')}>
                 <div className="space-y-4">
                   {canAccessPaid ? (
                     enrolled ? (
@@ -364,7 +381,7 @@ export function CourseDetailPage() {
       </div>
 
       {/* Curriculum Tabs */}
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8 py-10')}>
         <Card className="p-6">
           <Tabs defaultValue="curriculum" className="w-full">
             <TabsList className="grid w-full grid-cols-3 max-w-md">
@@ -444,7 +461,8 @@ export function CourseDetailPage() {
           </Tabs>
         </Card>
       </div>
-    </MainLayout>
+      </div>
+    </AppShell>
   )
 }
 

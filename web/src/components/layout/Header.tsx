@@ -1,21 +1,27 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useState, useEffect, useMemo } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/Button'
 import { BrandLogo } from '../ui/BrandLogo'
-import { Avatar } from '../ui/Avatar'
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '../ui/DropdownMenu'
+  UserMenuDropdown,
+  UserDuotoneIcon,
+  BillingDuotoneIcon,
+  SettingsDuotoneIcon,
+  SignOutDuotoneIcon,
+  type UserMenuItem,
+} from '../ui/UserMenuDropdown'
+import {
+  NotificationDropdown,
+  CommentStateIcon,
+  DeployStateIcon,
+  SparkStateIcon,
+  type NotificationItem,
+} from '../ui/NotificationDropdown'
 import { useAuthStore } from '../../store'
 import { api } from '../../services/api'
 import { getRefreshToken } from '../../utils/authStorage'
@@ -27,25 +33,38 @@ import {
   LogOut,
   Menu,
   X,
-  User,
   CreditCard,
   Sparkles,
 } from 'lucide-react'
 import { EDITORIAL_EASE } from '../motion/MotionPrimitives'
 
-const navigation = [
+const publicNavigation = [
+  { name: 'Courses', href: '/courses', icon: BookOpen },
+  { name: 'Pricing', href: '/pricing', icon: Sparkles },
+  { name: 'Certificates', href: '/certificates', icon: Trophy },
+]
+
+const authNavigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Catalog', href: '/courses', icon: BookOpen },
+  { name: 'Courses', href: '/courses', icon: BookOpen },
   { name: 'Pricing', href: '/pricing', icon: Sparkles },
   { name: 'Certificates', href: '/certificates', icon: Trophy },
 ]
 
 export function Header() {
-  const { user, isAuthenticated, logout } = useAuthStore()
+  const { user, isAuthenticated, hasActiveSubscription, logout } = useAuthStore()
   const queryClient = useQueryClient()
   const location = useLocation()
+  const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const inWorkspace =
+    location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/settings')
+  const navigation = !isAuthenticated
+    ? publicNavigation
+    : inWorkspace
+      ? publicNavigation
+      : authNavigation
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10)
@@ -69,6 +88,85 @@ export function Header() {
     window.location.href = '/login'
   }
 
+  const userMenuItems = useMemo<UserMenuItem[]>(
+    () => [
+      {
+        id: 'profile',
+        label: 'View Profile',
+        icon: <UserDuotoneIcon className="h-4 w-4" />,
+        onClick: () => navigate('/settings/profile'),
+      },
+      {
+        id: 'billing',
+        label: 'Billing & Invoices',
+        icon: <BillingDuotoneIcon className="h-4 w-4" />,
+        onClick: () => navigate('/settings/billing'),
+      },
+      {
+        id: 'settings',
+        label: 'Account Settings',
+        icon: <SettingsDuotoneIcon className="h-4 w-4" />,
+        onClick: () => navigate('/settings'),
+      },
+      { id: 'separator-sign-out', separator: true },
+      {
+        id: 'sign-out',
+        label: 'Sign Out',
+        icon: <SignOutDuotoneIcon className="h-4 w-4" />,
+        danger: true,
+        onClick: () => void handleLogout(),
+      },
+    ],
+    [navigate]
+  )
+
+  const notificationItems = useMemo<NotificationItem[]>(() => {
+    const items: NotificationItem[] = []
+    if (user && !user.is_email_verified) {
+      items.push({
+        id: 'verify-email',
+        title: 'Verify your email',
+        body: 'Confirm your email to protect your account',
+        time: 'Now',
+        unread: true,
+        tone: 'amber',
+        icon: ({ unread }) => <CommentStateIcon solid={unread} className="h-[17px] w-[17px]" />,
+      })
+    }
+    if (hasActiveSubscription) {
+      items.push({
+        id: 'active-plan',
+        title: 'All-Access active',
+        body: 'Every course, quiz, and certificate is unlocked',
+        time: 'Live',
+        unread: false,
+        tone: 'emerald',
+        icon: ({ unread }) => <DeployStateIcon solid={unread} className="h-[17px] w-[17px]" />,
+      })
+    } else {
+      items.push({
+        id: 'upgrade-plan',
+        title: 'Unlock full library',
+        body: 'Explore Monthly (₹99) or Annual (₹999) plans',
+        time: 'New',
+        unread: true,
+        tone: 'sky',
+        icon: ({ unread }) => <SparkStateIcon solid={unread} className="h-[17px] w-[17px]" />,
+      })
+    }
+    return items
+  }, [user, hasActiveSubscription])
+
+  const handleNotificationClick = (item: NotificationItem) => {
+    if (item.id === 'verify-email') {
+      navigate(`/verify-email?email=${encodeURIComponent(user?.email || '')}`)
+    } else if (item.id === 'upgrade-plan') {
+      navigate('/pricing')
+    } else {
+      navigate('/courses')
+    }
+  }
+
   return (
     <header
       className={cn(
@@ -76,19 +174,19 @@ export function Header() {
         scrolled ? 'border-border-primary shadow-md' : 'border-transparent'
       )}
     >
-      <nav className="container mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-        <div className="flex h-16 items-center justify-between gap-4">
+      <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <div className="flex h-16 items-center justify-between gap-3">
           {/* Brand logo */}
           <Link
-            to="/"
+            to={isAuthenticated ? '/dashboard' : '/'}
             className="flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg"
             aria-label="MadhuTechSkill Home"
           >
             <BrandLogo size="md" />
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex md:items-center md:gap-1 bg-bg-secondary/80 border border-border-primary rounded-full px-1.5 py-1">
+          {/* Desktop Navigation — clean, no dead Dashboard link when signed out, no duplicate pill clutter inside workspace */}
+          <div className="hidden md:flex md:items-center md:gap-1 min-w-0">
             {navigation.map((item) => {
               const active =
                 item.href === '/'
@@ -99,7 +197,7 @@ export function Header() {
                   key={item.name}
                   to={item.href}
                   className={cn(
-                    'relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors',
+                    'relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap',
                     active
                       ? 'text-teal-800'
                       : 'text-text-secondary hover:text-text-primary'
@@ -109,10 +207,10 @@ export function Header() {
                     <motion.span
                       layoutId="nav-active-pill"
                       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-teal-200/90 border border-teal-300/60 -z-0"
+                      className="absolute inset-0 rounded-full bg-primary-100 border border-primary-300/60 -z-0"
                     />
                   )}
-                  <item.icon className="h-4 w-4 relative z-10" aria-hidden="true" />
+                  <item.icon className="h-4 w-4 relative z-10 shrink-0" aria-hidden="true" />
                   <span className="relative z-10">{item.name}</span>
                 </Link>
               )
@@ -120,61 +218,27 @@ export function Header() {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
 
             {isAuthenticated ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-border-primary bg-bg-card text-sm font-medium text-text-primary hover:border-primary-400 transition-colors cursor-pointer">
-                    <Avatar
-                      src={user?.avatar}
-                      name={user?.full_name || user?.email}
-                      size="sm"
-                      status="online"
-                    />
-                    <span className="hidden sm:block max-w-[110px] truncate">
-                      {user?.first_name || 'Account'}
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64 p-1.5">
-                  <DropdownMenuLabel className="px-3 py-2.5">
-                    <p className="text-sm font-semibold text-text-primary truncate">
-                      {user?.full_name || user?.first_name || 'Learner'}
-                    </p>
-                    <p
-                      className="text-xs font-normal text-text-muted truncate mt-0.5"
-                      title={user?.email}
-                    >
-                      {user?.email}
-                    </p>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/settings/profile" className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-bg-tertiary rounded-md">
-                      <User className="h-4 w-4" aria-hidden="true" />
-                      Profile
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/settings/billing" className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-bg-tertiary rounded-md">
-                      <CreditCard className="h-4 w-4" aria-hidden="true" />
-                      Billing & Invoices
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/settings" className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-bg-tertiary rounded-md">
-                      <Settings className="h-4 w-4" aria-hidden="true" />
-                      Settings
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={handleLogout} className="text-error-500 focus:text-error-500 cursor-pointer">
-                    <LogOut className="h-4 w-4 mr-2" aria-hidden="true" />
-                    Sign Out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <div className="flex items-center gap-2">
+                <NotificationDropdown
+                  notifications={notificationItems}
+                  onNotificationClick={handleNotificationClick}
+                  headerTitle="Notifications"
+                  align="right"
+                  panelWidth={292}
+                />
+                <UserMenuDropdown
+                  userName={user?.full_name || user?.first_name || 'Learner'}
+                  userEmail={user?.email || ''}
+                  avatarSrc={user?.avatar || ''}
+                  avatarAlt={user?.full_name || user?.email || 'User'}
+                  align="right"
+                  panelWidth={236}
+                  items={userMenuItems}
+                />
+              </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2">
                 <Button asChild variant="outline" size="sm">

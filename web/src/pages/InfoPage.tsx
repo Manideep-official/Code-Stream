@@ -2,7 +2,9 @@
 
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { MainLayout } from '../components/layout'
+import { AppShell } from '../components/layout'
+import { useAuthStore } from '../store'
+import { cn } from '../lib/utils'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -79,6 +81,7 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
 }
 
 export function InfoPage({ page }: InfoPageProps) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const { data: healthData, isLoading } = useQuery({
     queryKey: ['public', 'health'],
     queryFn: () => api.healthCheck(),
@@ -88,15 +91,23 @@ export function InfoPage({ page }: InfoPageProps) {
   const content = pageContent[page]
 
   return (
-    <MainLayout>
-      <div className="hero-gradient border-b border-border-primary py-14">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-navy-900 mb-3">{content.title}</h1>
-          <p className="text-lg text-text-muted">{content.subtitle}</p>
-        </div>
-      </div>
+    <AppShell>
+      <div className={cn(isAuthenticated ? 'space-y-6 max-w-4xl' : '')}>
+        {isAuthenticated ? (
+          <div>
+            <h1 className="text-3xl font-bold text-text-primary mb-1.5">{content.title}</h1>
+            <p className="text-text-secondary">{content.subtitle}</p>
+          </div>
+        ) : (
+          <div className="hero-gradient border-b border-border-primary py-14">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-navy-900 mb-3">{content.title}</h1>
+              <p className="text-lg text-text-muted">{content.subtitle}</p>
+            </div>
+          </div>
+        )}
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-4xl">
+        <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-4xl')}>
         {page === 'status' ? (
           <Card className="p-8 space-y-6">
             <div className="flex items-center justify-between border-b border-border-primary pb-4">
@@ -155,6 +166,7 @@ export function InfoPage({ page }: InfoPageProps) {
           </Card>
         )}
       </div>
-    </MainLayout>
+      </div>
+    </AppShell>
   )
 }

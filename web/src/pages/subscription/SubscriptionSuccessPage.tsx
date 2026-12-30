@@ -5,17 +5,19 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
-import { MainLayout } from '../../components/layout'
+import { TextLoader } from '../../components/ui/TextLoader'
+import { AppShell } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
 import { cn, formatPrice } from '../../lib/utils'
-import { CheckCircle, Trophy, PlayCircle, BookOpen, CreditCard, AlertCircle, Loader2, Settings } from 'lucide-react'
+import { CheckCircle, Trophy, PlayCircle, BookOpen, CreditCard, AlertCircle, Settings } from 'lucide-react'
 
 export function SubscriptionSuccessPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const sessionId = searchParams.get('session_id')
 
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const [subscription, setSubscription] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +47,7 @@ export function SubscriptionSuccessPage() {
               if (!cancelled && userRes?.data) {
                 useAuthStore.getState().setUser(userRes.data)
               }
-            } catch {}
+            } catch { }
             setLoading(false)
             return
           }
@@ -73,24 +75,23 @@ export function SubscriptionSuccessPage() {
 
   if (loading) {
     return (
-      <MainLayout>
-        <div className="min-h-screen flex items-center justify-center">
+      <AppShell>
+        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70vh]' : 'min-h-screen')}>
           <Card className="text-center p-12 max-w-md w-full mx-4">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-primary-500/20 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 text-primary-500 animate-spin" />
+            <div className="mb-5">
+              <TextLoader text="Verifying subscription" variant="ocean" />
             </div>
-            <h2 className="text-2xl font-bold text-text-primary mb-2">Verifying Subscription</h2>
-            <p className="text-text-secondary">Please wait while we confirm your payment...</p>
+            <p className="text-sm text-text-secondary">Please wait while we confirm your payment...</p>
           </Card>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 
   if (error) {
     return (
-      <MainLayout>
-        <div className="min-h-screen flex items-center justify-center">
+      <AppShell>
+        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70vh]' : 'min-h-screen')}>
           <Card className="text-center p-12 max-w-md w-full mx-4">
             <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-error-500/20 flex items-center justify-center">
               <AlertCircle className="h-8 w-8 text-error-500" />
@@ -103,7 +104,7 @@ export function SubscriptionSuccessPage() {
             </div>
           </Card>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 
@@ -112,8 +113,8 @@ export function SubscriptionSuccessPage() {
   }
 
   return (
-    <MainLayout>
-      <div className="min-h-screen flex items-center justify-center py-16">
+    <AppShell>
+      <div className={cn('flex items-center justify-center', isAuthenticated ? 'py-6' : 'min-h-screen py-16')}>
         <div className="w-full max-w-2xl mx-4 space-y-6">
           {/* Success Card */}
           <Card className="text-center p-8">
@@ -246,7 +247,7 @@ export function SubscriptionSuccessPage() {
           )}
         </div>
       </div>
-    </MainLayout>
+    </AppShell>
   )
 }
 

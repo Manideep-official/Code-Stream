@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/Dialog'
-import { DashboardLayout, MainLayout } from '../../components/layout'
+import { AppShell, DashboardLayout } from '../../components/layout'
+import { useAuthStore } from '../../store'
 import { api, queryKeys } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
 import { Trophy, Award, CheckCircle, Share2, Copy, ExternalLink, Search, AlertCircle, Download, Printer } from 'lucide-react'
@@ -28,6 +29,7 @@ interface Certificate {
 }
 
 export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const { certificateId: paramCertId } = useParams<{ certificateId?: string }>()
   const [verifyDialogOpen, setVerifyDialogOpen] = useState(!!paramCertId)
   const [verifyId, setVerifyId] = useState(paramCertId || '')
@@ -83,8 +85,15 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
 
   if (verifyOnly) {
     return (
-      <MainLayout>
-        <div className="min-h-[75vh] hero-gradient editorial-grid flex items-center justify-center px-4 py-14">
+      <AppShell>
+        <div
+          className={cn(
+            'flex items-center justify-center',
+            isAuthenticated
+              ? 'py-8'
+              : 'min-h-[75vh] hero-gradient editorial-grid px-4 py-14'
+          )}
+        >
           <div className="w-full max-w-2xl space-y-6">
             <Card className="p-8 no-print">
               <div className="text-center mb-6">
@@ -160,7 +169,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
             )}
           </div>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 

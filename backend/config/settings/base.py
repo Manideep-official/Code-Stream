@@ -10,11 +10,17 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 
+import sys
 import environ
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+# Expose the isolated private admin backend directory (../admin/backend)
+ADMIN_BACKEND_DIR = BASE_DIR.parent / 'admin' / 'backend'
+if ADMIN_BACKEND_DIR.exists() and str(ADMIN_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(ADMIN_BACKEND_DIR))
 
 # Environment variables
 env = environ.Env(
@@ -23,8 +29,8 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ['*']),
     DATABASE_URL=(str, 'postgresql://codestream:codestream_dev_password@localhost:5432/codestream'),
     REDIS_URL=(str, 'redis://localhost:6379/0'),
-    CORS_ALLOWED_ORIGINS=(list, ['http://localhost:3000', 'http://localhost:5173']),
-    CSRF_TRUSTED_ORIGINS=(list, ['http://localhost:3000', 'http://localhost:5173']),
+    CORS_ALLOWED_ORIGINS=(list, ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:5173']),
+    CSRF_TRUSTED_ORIGINS=(list, ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:5173']),
     STRIPE_SECRET_KEY=(str, ''),
     STRIPE_PUBLISHABLE_KEY=(str, ''),
     STRIPE_WEBHOOK_SECRET=(str, ''),
@@ -44,6 +50,8 @@ env = environ.Env(
     EMAIL_HOST_USER=(str, 'resend'),
     EMAIL_HOST_PASSWORD=(str, ''),
     DEFAULT_FROM_EMAIL=(str, 'MadhuTechSkill <onboarding@resend.dev>'),
+    PRIVATE_ANALYTICS_ADMIN_EMAIL=(str, 'kallamadhu10@gmail.com'),
+    PRIVATE_ANALYTICS_SESSION_TTL_SECONDS=(int, 1800),
     FIREBASE_PROJECT_ID=(str, ''),
     FIREBASE_CREDENTIALS_PATH=(str, ''),
     FIREBASE_CREDENTIALS_JSON=(str, ''),
@@ -85,6 +93,7 @@ INSTALLED_APPS = [
     'courses',
     'media_streaming',
     'core',
+    'admin_analytics',
 ]
 
 MIDDLEWARE = [
@@ -244,6 +253,7 @@ CORS_ALLOW_HEADERS = [
     'dnt',
     'origin',
     'user-agent',
+    'x-analytics-token',
     'x-csrftoken',
     'x-device-id',
     'x-requested-with',
@@ -311,6 +321,10 @@ EMAIL_USE_TLS = env('EMAIL_USE_TLS')
 EMAIL_HOST_USER = env('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL')
+
+# Private Owner-Only Admin Analytics (2FA locked to a single Gmail)
+PRIVATE_ANALYTICS_ADMIN_EMAIL = env('PRIVATE_ANALYTICS_ADMIN_EMAIL')
+PRIVATE_ANALYTICS_SESSION_TTL_SECONDS = env('PRIVATE_ANALYTICS_SESSION_TTL_SECONDS')
 
 # Firebase Authentication (Google Sign-In ID token verification)
 FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID')

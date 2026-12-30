@@ -572,7 +572,7 @@ export function RegisterPage() {
                 </div>
               </div>
               <p className="mt-1.5 text-xs text-text-muted">
-                {selectedCountry.name} ({selectedCountry.dialCode}): {formatPhoneLengthLabel(selectedCountry)}. Name, email, and mobile number cannot be changed later.
+                {selectedCountry.name} ({selectedCountry.dialCode}): {formatPhoneLengthLabel(selectedCountry)}.
               </p>
             </div>
 
@@ -616,8 +616,8 @@ export function RegisterPage() {
                                 ? level <= 2
                                   ? '#ef4444'
                                   : level <= 3
-                                  ? '#f59e0b'
-                                  : '#10b981'
+                                    ? '#f59e0b'
+                                    : '#16a34a'
                                 : '#e2e8f0',
                           }}
                         />

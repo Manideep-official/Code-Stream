@@ -22,6 +22,7 @@ urlpatterns = [
     path('api/v1/courses/', include('courses.urls')),
     path('api/v1/media/', include('media_streaming.urls')),
     path('api/v1/health/', include('core.urls')),
+    path('api/v1/private-analytics/', include('admin_analytics.urls')),
     
     # API Documentation
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

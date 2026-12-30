@@ -15,7 +15,6 @@ const footerLinks = {
   ],
   company: [
     { name: 'About Us', href: '/about' },
-    { name: 'How It Works', href: '/#how-it-works' },
     { name: 'Contact', href: '/contact' },
   ],
   resources: [

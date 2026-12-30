@@ -6,9 +6,10 @@ import { Button } from '../../components/ui/Button'
 import { Progress } from '../../components/ui/Progress'
 import { Card } from '../../components/ui/Card'
 import { Badge } from '../../components/ui/Badge'
+import { TextLoader } from '../../components/ui/TextLoader'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
 import { CourseSidebar } from '../../components/layout/CourseSidebar'
-import { MainLayout } from '../../components/layout'
+import { AppShell, MainLayout } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore, usePlayerStore, useCoursePlayerStore } from '../../store'
@@ -492,7 +493,7 @@ export function CoursePlayerPage() {
     return (
       <MainLayout showHeader={false} showFooter={false}>
         <div className="min-h-screen flex items-center justify-center bg-bg-primary">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-600 border-t-transparent" />
+          <TextLoader text="Loading course" variant="ocean" />
         </div>
       </MainLayout>
     )
@@ -500,12 +501,12 @@ export function CoursePlayerPage() {
 
   if (!course) {
     return (
-      <MainLayout>
-        <div className="container mx-auto px-4 py-16 text-center">
+      <AppShell>
+        <div className="py-16 text-center">
           <h1 className="text-2xl font-bold text-navy-900 mb-2">Course Not Found</h1>
           <Button asChild><Link to="/courses">Browse Courses</Link></Button>
         </div>
-      </MainLayout>
+      </AppShell>
     )
   }
 
