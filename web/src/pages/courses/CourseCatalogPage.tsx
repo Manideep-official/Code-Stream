@@ -76,7 +76,7 @@ export function CourseCatalogPage() {
 
         {/* Filters */}
         <Card className={cn(!isAuthenticated && 'mb-6')} padding="md">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+          <div className="flex flex-col xl:flex-row xl:items-center gap-3 sm:gap-4">
             {/* Search */}
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted" />
@@ -322,7 +322,7 @@ function CourseListItem({ course }: { course: any }) {
           {course.instructor_name && <span>{course.instructor_name}</span>}
         </div>
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center self-end sm:self-center">
         <Button variant="ghost" size="icon" asChild>
           <Link to={`/courses/${course.slug}`}>
             <PlayCircle className="h-6 w-6" />

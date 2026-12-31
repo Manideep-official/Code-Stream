@@ -1,247 +1,152 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
-import { Link, useRouter } from 'expo-router'
+import React, { useState } from 'react'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { ArrowLeft, Lock, Mail } from 'lucide-react-native'
+import { BrandLogo } from '../../components/BrandLogo'
+import { AppButton, AppCard, AppInput, OtpInput } from '../../components/NativeUI'
+import { useTheme } from '../../hooks/useTheme'
 import { api } from '../../services/api'
-import type { ApiResponse } from '../../services/apiTypes'
-import { Button, Input, Card } from '../../components/ui'
-import { Mail, ArrowLeft, CheckCircle } from 'lucide-react-native'
-import React from 'react'
+import { useUIStore } from '../../store'
 
 export default function ForgotPasswordScreen() {
   const router = useRouter()
-  const [email, setEmail] = React.useState('')
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [submitted, setSubmitted] = React.useState(false)
-  const [error, setError] = React.useState('')
+  const { colors } = useTheme()
+  const showToast = useUIStore((s) => s.showToast)
 
-  const handleSubmit = async () => {
-    setError('')
+  const [step, setStep] = useState<'email' | 'reset'>('email')
+  const [email, setEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [loading, setLoading] = useState(false)
 
-    if (!email) {
-      setError('Email is required')
+  const handleSend = async () => {
+    const clean = email.trim().toLowerCase()
+    if (!clean.includes('@')) {
+      showToast('Enter a valid email address', 'error')
       return
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Invalid email format')
-      return
-    }
-
-    setIsLoading(true)
+    setLoading(true)
     try {
-      const response = await api.post<ApiResponse<{ message: string }>>('/auth/request_password_reset/', { email })
-      if (response.success) {
-        setSubmitted(true)
-        require('react-native-toast-message').show({ type: 'success', text1: 'If the email exists, a password reset link has been sent' })
-      } else {
-        setError(response.error?.message || 'Failed to send reset email')
-      }
-    } catch (error: any) {
-      setError(error.response?.data?.error?.message || 'Failed to send reset email')
+      await api.sendOtp(clean, 'password_reset')
+      setStep('reset')
+      showToast('Password reset code sent to your email', 'success')
+    } catch (err) {
+      showToast(api.extractError(err, 'Failed to send reset code'), 'error')
     } finally {
-      setIsLoading(false)
+      setLoading(false)
     }
   }
 
-  if (submitted) {
-    return (
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-      >
-        <View style={styles.successContainer}>
-          <View style={styles.successIcon}>
-            <CheckCircle color="#22c55e" size={64} />
-          </View>
-          <Text style={styles.successTitle}>Email Sent!</Text>
-          <Text style={styles.successSubtitle}>
-            If an account exists for <Text style={styles.emailHighlight}>{email}</Text>, you'll receive a password reset link shortly.
-          </Text>
-          <View style={styles.successActions}>
-            <Button variant="outline" onPress={() => router.push('/auth/login')}>
-              Back to Sign In
-            </Button>
-            <Button variant="ghost" onPress={() => setSubmitted(false)}>
-              Resend Email
-            </Button>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    )
+  const handleReset = async () => {
+    if (otpCode.length !== 6) {
+      showToast('Enter the 6-digit OTP', 'error')
+      return
+    }
+    if (newPassword.length < 8) {
+      showToast('Password must be at least 8 characters', 'error')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('Passwords do not match', 'error')
+      return
+    }
+    setLoading(true)
+    try {
+      const verifyRes = await api.verifyOtp(email.trim().toLowerCase(), otpCode, 'password_reset')
+      const resetToken = verifyRes?.data?.reset_token || verifyRes?.data?.token
+      if (!resetToken) {
+        showToast('Invalid or expired verification code', 'error')
+        return
+      }
+      await api.resetPasswordWithToken({
+        token: resetToken,
+        new_password: newPassword,
+        new_password_confirm: confirmPassword,
+      })
+      showToast('Password reset successfully! Please sign in.', 'success')
+      router.replace('/(auth)/login')
+    } catch (err) {
+      showToast(api.extractError(err, 'Invalid code or password'), 'error')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-    >
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.push('/auth/login')} style={styles.backButton}>
-            <ArrowLeft color="#f8fafc" size={24} />
-          </TouchableOpacity>
-          <Link href="/" style={styles.logo}>
-            <View style={styles.logoIcon}>
-              <Text style={styles.logoText}>CS</Text>
-            </View>
-            <Text style={styles.logoTitle}>CodeStream</Text>
-          </Link>
-          <Text style={styles.title}>Forgot password?</Text>
-          <Text style={styles.subtitle}>Enter your email and we'll send you a reset link</Text>
-        </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            style={styles.backBtn}
+            accessibilityLabel="Go back"
+          >
+            <ArrowLeft size={22} color={colors.text} />
+          </Pressable>
 
-        <Card style={styles.card}>
-          <View style={styles.form}>
-            <Input
-              label="Email"
-              type="email"
-              value={email}
-              onChangeText={setEmail}
-              error={error}
-              placeholder="you@example.com"
-              leftIcon={<Mail color="#64748b" size={20} />}
-              disabled={isLoading}
-            />
-
-            <Button style={styles.submitButton} onPress={handleSubmit} disabled={isLoading} loading={isLoading}>
-              Send Reset Link
-            </Button>
-
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>Remember your password? </Text>
-              <TouchableOpacity onPress={() => router.push('/auth/login')}>
-                <Text style={styles.footerLink}>Sign in</Text>
-              </TouchableOpacity>
-            </View>
+          <View style={styles.brandWrap}>
+            <BrandLogo size="md" />
+            <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+              {step === 'email'
+                ? 'We’ll send a 6-digit verification code to your email'
+                : `Enter the code sent to ${email.trim().toLowerCase()}`}
+            </Text>
           </View>
-        </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+          <AppCard style={styles.card}>
+            {step === 'email' ? (
+              <>
+                <AppInput
+                  label="Email"
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  leftIcon={<Mail size={18} color={colors.textMuted} />}
+                />
+                <AppButton title="Send Reset Code" onPress={handleSend} loading={loading} size="lg" fullWidth />
+              </>
+            ) : (
+              <>
+                <OtpInput value={otpCode} onChange={setOtpCode} />
+                <AppInput
+                  label="New Password"
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  placeholder="At least 8 characters"
+                  isPassword
+                  leftIcon={<Lock size={18} color={colors.textMuted} />}
+                />
+                <AppInput
+                  label="Confirm Password"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Re-enter password"
+                  isPassword
+                  leftIcon={<Lock size={18} color={colors.textMuted} />}
+                />
+                <AppButton title="Update Password" onPress={handleReset} loading={loading} size="lg" fullWidth />
+                <AppButton title="Resend Code" variant="ghost" size="sm" onPress={handleSend} disabled={loading} />
+              </>
+            )}
+          </AppCard>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f172a',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 40,
-    justifyContent: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginBottom: 32,
-  },
-  backButton: {
-    padding: 8,
-  },
-  logo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 24,
-  },
-  logoIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#3b82f6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: 'white',
-  },
-  logoTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#f8fafc',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#f8fafc',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#94a3b8',
-  },
-  card: {
-    width: '100%',
-  },
-  form: {
-    gap: 20,
-  },
-  submitButton: {
-    marginTop: 8,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 4,
-    marginTop: 24,
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#94a3b8',
-  },
-  footerLink: {
-    fontSize: 14,
-    color: '#3b82f6',
-    fontWeight: '600',
-  },
-  successContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-  },
-  successIcon: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(34, 197, 94, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  successTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#f8fafc',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  successSubtitle: {
-    fontSize: 16,
-    color: '#94a3b8',
-    textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 24,
-  },
-  emailHighlight: {
-    fontWeight: '600',
-    color: '#f8fafc',
-  },
-  successActions: {
-    flexDirection: 'column',
-    gap: 12,
-    width: '100%',
-  },
-  successButton: {
-    width: '100%',
-    marginTop: 8,
-  },
+  safe: { flex: 1 },
+  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 16, maxWidth: 460, width: '100%', alignSelf: 'center' },
+  backBtn: { width: 44, height: 44, justifyContent: 'center' },
+  brandWrap: { alignItems: 'center', gap: 6, marginBottom: 20 },
+  title: { fontSize: 24, fontWeight: '800', marginTop: 6 },
+  subtitle: { fontSize: 14, textAlign: 'center' },
+  card: { gap: 14 },
 })

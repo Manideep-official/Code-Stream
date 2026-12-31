@@ -86,7 +86,7 @@ export function DashboardPage() {
             <h1 className="text-3xl font-bold text-text-primary">Welcome back, {user?.first_name || 'Learner'}</h1>
             <p className="text-text-secondary mt-1">Continue your learning journey</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button variant="outline" asChild><Link to="/courses">Browse Courses</Link></Button>
             {continueWatching.length > 0 && (
               <Button asChild><Link to="/dashboard/continue">Continue Learning</Link></Button>
@@ -105,15 +105,15 @@ export function DashboardPage() {
             </Button>
           </Card>
         )}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {stats.map((stat) => (
             <Card key={stat.label} className="relative overflow-hidden">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm text-text-muted">{stat.label}</p>
-                  <p className="text-3xl font-bold text-text-primary mt-1">{stat.value}</p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-text-muted truncate">{stat.label}</p>
+                  <p className="text-2xl sm:text-3xl font-bold text-text-primary mt-1">{stat.value}</p>
                 </div>
-                <stat.icon className={`h-7 w-7 ${stat.color} opacity-80`} aria-hidden="true" />
+                <stat.icon className={`h-7 w-7 shrink-0 ${stat.color} opacity-80`} aria-hidden="true" />
               </div>
             </Card>
           ))}
@@ -240,8 +240,8 @@ function InProgressCourseCard({ enrollment }: { enrollment: any }) {
 
   return (
     <Link to={`/courses/${course?.slug}`} className="block">
-      <Card className="flex flex-row gap-4 p-4 hover:border-primary-500/50 transition-colors">
-        <div className="relative w-40 h-22.5 flex-shrink-0 rounded-lg overflow-hidden bg-bg-tertiary">
+      <Card className="flex flex-col sm:flex-row gap-4 p-4 hover:border-primary-500/50 transition-colors">
+        <div className="relative w-full sm:w-40 aspect-video sm:aspect-auto sm:h-[90px] flex-shrink-0 rounded-lg overflow-hidden bg-bg-tertiary">
           {course?.thumbnail_url ? (
             <img src={course.thumbnail_url} alt="" className="w-full h-full object-cover" />
           ) : (
@@ -249,13 +249,13 @@ function InProgressCourseCard({ enrollment }: { enrollment: any }) {
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-text-primary mb-1">{course?.title}</p>
+          <p className="font-medium text-text-primary mb-1 truncate">{course?.title}</p>
           <p className="text-sm text-text-muted mb-2">{enrollment.lessons_completed}/{enrollment.total_lessons} lessons</p>
           <Progress value={pct} size="sm" showLabel />
         </div>
-        <div className="flex flex-col items-end justify-between">
+        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between shrink-0">
           <Badge variant={pct === 100 ? 'success' : 'primary'}>{pct}%</Badge>
-          <span className="text-xs text-text-muted">{course?.duration_display || formatDurationShort(course?.total_duration_seconds || 0)} total</span>
+          <span className="text-xs text-text-muted whitespace-nowrap">{course?.duration_display || formatDurationShort(course?.total_duration_seconds || 0)} total</span>
         </div>
       </Card>
     </Link>

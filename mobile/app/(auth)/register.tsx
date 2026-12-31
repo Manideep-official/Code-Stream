@@ -1,567 +1,409 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
-import { Link, useRouter } from 'expo-router'
-import { useAuthStore } from '../../store'
+import React, { useState } from 'react'
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
+import { useRouter } from 'expo-router'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { ArrowLeft, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react-native'
+import { BrandLogo } from '../../components/BrandLogo'
+import { AppButton, AppCard, AppInput, OtpInput } from '../../components/NativeUI'
+import { useTheme } from '../../hooks/useTheme'
 import { api } from '../../services/api'
-import { Button, Input, Card } from '../../components/ui'
-import { Mail, Lock, User, Eye, EyeOff, GitBranch, Globe, CheckCircle } from 'lucide-react-native'
-import React from 'react'
+import { useAuthStore, useUIStore } from '../../store'
+import { APP_CONFIG } from '../../constants/config'
 
-const passwordRequirements = [
-  { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
-  { label: 'One uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
-  { label: 'One lowercase letter', test: (p: string) => /[a-z]/.test(p) },
-  { label: 'One number', test: (p: string) => /[0-9]/.test(p) },
-  { label: 'One special character', test: (p: string) => /[!@#$%^&*]/.test(p) },
+const COUNTRY_CODES = [
+  { code: '+91', label: 'IN +91', digits: 10 },
+  { code: '+1', label: 'US +1', digits: 10 },
+  { code: '+44', label: 'UK +44', digits: 10 },
+  { code: '+61', label: 'AU +61', digits: 9 },
+  { code: '+971', label: 'AE +971', digits: 9 },
 ]
 
 export default function RegisterScreen() {
   const router = useRouter()
-  const { login } = useAuthStore()
+  const { colors } = useTheme()
+  const loginWithTokens = useAuthStore((s) => s.loginWithTokens)
+  const showToast = useUIStore((s) => s.showToast)
 
-  const [formData, setFormData] = React.useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    terms: false,
-  })
-  const [showPassword, setShowPassword] = React.useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
-  const [showRequirements, setShowRequirements] = React.useState(false)
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [errors, setErrors] = React.useState<Record<string, string>>({})
-  const [touched, setTouched] = React.useState<Record<string, boolean>>({})
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [countryIdx, setCountryIdx] = useState(0)
+  const [phoneDigits, setPhoneDigits] = useState('')
+  const [email, setEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [verificationToken, setVerificationToken] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordConfirm, setPasswordConfirm] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [otpBusy, setOtpBusy] = useState(false)
 
-  const validateField = (name: string, value: string | boolean, passwordOverride?: string) => {
-    const stringValue = String(value)
-    switch (name) {
-      case 'firstName':
-        if (!stringValue.trim()) return 'First name is required'
-        if (stringValue.trim().length < 2) return 'First name must be at least 2 characters'
-        break
-      case 'lastName':
-        if (!stringValue.trim()) return 'Last name is required'
-        if (stringValue.trim().length < 2) return 'Last name must be at least 2 characters'
-        break
-      case 'email':
-        if (!stringValue) return 'Email is required'
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(stringValue)) return 'Invalid email format'
-        break
-      case 'password':
-        if (!stringValue) return 'Password is required'
-        if (stringValue.length < 8) return 'Password must be at least 8 characters'
-        if (!/[A-Z]/.test(stringValue)) return 'Must contain at least one uppercase letter'
-        if (!/[a-z]/.test(stringValue)) return 'Must contain at least one lowercase letter'
-        if (!/[0-9]/.test(stringValue)) return 'Must contain at least one number'
-        if (!/[!@#$%^&*]/.test(stringValue)) return 'Must contain at least one special character'
-        break
-      case 'confirmPassword':
-        if (!stringValue) return 'Please confirm your password'
-        if (stringValue !== (passwordOverride ?? formData.password)) return 'Passwords do not match'
-        break
-      case 'terms':
-        if (!value) return 'You must agree to the terms'
-        break
+  const country = COUNTRY_CODES[countryIdx]
+
+  const passwordError =
+    password.length > 0 && password.length < 8
+      ? 'Use at least 8 characters'
+      : password.length > 0 && !/[A-Z]/.test(password)
+        ? 'Include at least one uppercase letter'
+        : password.length > 0 && !/[0-9]/.test(password)
+          ? 'Include at least one number'
+          : undefined
+
+  const handleSendOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail.includes('@')) {
+      showToast('Enter a valid email first', 'error')
+      return
     }
-    return ''
-  }
-
-  const handleChange = (name: string, value: string | boolean) => {
-    setFormData((prev) => ({ ...prev, [name]: value }))
-    if (touched[name]) {
-      const error = validateField(name, value)
-      setErrors((prev) => ({ ...prev, [name]: error }))
-    }
-    if (name === 'password' && touched.confirmPassword) {
-      const confirmError = validateField('confirmPassword', formData.confirmPassword, String(value))
-      setErrors((prev) => ({ ...prev, confirmPassword: confirmError }))
-    }
-  }
-
-  const handleBlur = (name: string) => {
-    setTouched((prev) => ({ ...prev, [name]: true }))
-    const error = validateField(name, formData[name as keyof typeof formData])
-    setErrors((prev) => ({ ...prev, [name]: error }))
-  }
-
-  const validateForm = () => {
-    let isValid = true
-    const newErrors: Record<string, string> = {}
-
-    Object.keys(formData).forEach((key) => {
-      const error = validateField(key, formData[key as keyof typeof formData])
-      if (error) {
-        newErrors[key] = error
-        isValid = false
-      }
-    })
-
-    setErrors(newErrors)
-    setTouched({
-      firstName: true,
-      lastName: true,
-      email: true,
-      password: true,
-      confirmPassword: true,
-    })
-    return isValid
-  }
-
-  const getPasswordStrength = (password: string) => {
-    let score = 0
-    passwordRequirements.forEach((req) => {
-      if (req.test(password)) score++
-    })
-    return score
-  }
-
-  const handleSubmit = async () => {
-    if (!validateForm()) return
-
-    setIsLoading(true)
+    setOtpBusy(true)
     try {
-      const response = await api.register({
-        email: formData.email,
-        password: formData.password,
-        password_confirm: formData.confirmPassword,
-        first_name: formData.firstName,
-        last_name: formData.lastName,
-      })
-
-      if (response.success && response.data) {
-        login(response.data.user, response.data.access, response.data.refresh)
-        require('react-native-toast-message').show({ type: 'success', text1: 'Account created! Please verify your email.' })
-        router.replace('/(tabs)')
-      } else {
-        if (response.error?.details?.email) {
-          setErrors({ email: response.error.details.email[0] })
-        }
-        require('react-native-toast-message').show({ type: 'error', text1: response.error?.message || 'Registration failed' })
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error?.details?.email) {
-        setErrors({ email: error.response.data.error.details.email[0] })
-      }
-      require('react-native-toast-message').show({ type: 'error', text1: error.response?.data?.error?.message || 'Registration failed' })
+      await api.sendOtp(cleanEmail, 'signup_verify')
+      setOtpSent(true)
+      showToast('Verification OTP sent to your email', 'success')
+    } catch (err) {
+      showToast(api.extractError(err, 'Failed to send OTP'), 'error')
     } finally {
-      setIsLoading(false)
+      setOtpBusy(false)
     }
   }
 
-  const handleSocialLogin = (provider: 'github' | 'google') => {
-    const authUrl = `${require('../../constants/config').API_BASE_URL}/auth/social/${provider}/?next=/dashboard`
-    require('expo-web-browser').openAuthSessionAsync(authUrl, 'codestream://auth/callback')
+  const handleVerifyOtp = async () => {
+    if (otpCode.length !== 6) {
+      showToast('Enter the 6-digit code', 'error')
+      return
+    }
+    setOtpBusy(true)
+    try {
+      const res = await api.verifyOtp(email.trim().toLowerCase(), otpCode, 'signup_verify')
+      const token =
+        res?.data?.email_verification_token ||
+        res?.data?.verification_token ||
+        res?.data?.token
+      if (token) {
+        setVerificationToken(token)
+        showToast('Email verified!', 'success')
+      } else {
+        showToast('Verification failed', 'error')
+      }
+    } catch (err) {
+      showToast(api.extractError(err, 'Invalid or expired OTP'), 'error')
+    } finally {
+      setOtpBusy(false)
+    }
   }
 
-  const passwordStrength = getPasswordStrength(formData.password)
+  const handleRegister = async () => {
+    if (!firstName.trim() || !lastName.trim()) {
+      showToast('Enter your first and last name', 'error')
+      return
+    }
+    if (phoneDigits.length !== country.digits) {
+      showToast(`Enter a valid ${country.digits}-digit mobile number`, 'error')
+      return
+    }
+    if (!verificationToken) {
+      showToast('Please verify your email with OTP first', 'error')
+      return
+    }
+    if (passwordError || !password) {
+      showToast(passwordError || 'Enter a strong password', 'error')
+      return
+    }
+    if (password !== passwordConfirm) {
+      showToast('Passwords do not match', 'error')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await api.register({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: `${country.code}${phoneDigits}`,
+        password,
+        password_confirm: passwordConfirm,
+        email_verification_token: verificationToken,
+      })
+      if (res.data?.access && res.data?.user) {
+        await loginWithTokens(res.data.user, res.data.access, res.data.refresh)
+        showToast('Account created! Welcome to MadhuTechSkill.', 'success')
+        router.replace('/(tabs)/dashboard')
+      } else {
+        showToast('Account created! Please sign in.', 'success')
+        router.replace('/(auth)/login')
+      }
+    } catch (err) {
+      showToast(api.extractError(err, 'Could not create account'), 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-    >
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Link href="/" style={styles.logo}>
-            <View style={styles.logoIcon}>
-              <Text style={styles.logoText}>CS</Text>
-            </View>
-            <Text style={styles.logoTitle}>CodeStream</Text>
-          </Link>
-          <Text style={styles.title}>Create your account</Text>
-          <Text style={styles.subtitle}>Start your 14-day free trial. No credit card required.</Text>
-        </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+            hitSlop={12}
+            style={styles.backBtn}
+            accessibilityLabel="Go back"
+          >
+            <ArrowLeft size={22} color={colors.text} />
+          </Pressable>
 
-        <Card style={styles.card}>
-          <View style={styles.form}>
-            <View style={styles.nameRow}>
-              <Input
-                label="First Name"
-                name="firstName"
-                value={formData.firstName}
-                onChangeText={(text) => handleChange('firstName', text)}
-                onBlur={() => handleBlur('firstName')}
-                error={touched.firstName ? errors.firstName : undefined}
-                placeholder="John"
-                leftIcon={<User color="#64748b" size={20} />}
-                disabled={isLoading}
-              />
-              <Input
-                label="Last Name"
-                name="lastName"
-                value={formData.lastName}
-                onChangeText={(text) => handleChange('lastName', text)}
-                onBlur={() => handleBlur('lastName')}
-                error={touched.lastName ? errors.lastName : undefined}
-                placeholder="Doe"
-                leftIcon={<User color="#64748b" size={20} />}
-                disabled={isLoading}
-              />
-            </View>
-
-            <Input
-              label="Email"
-              name="email"
-              keyboardType="email-address"
-              value={formData.email}
-              onChangeText={(text) => handleChange('email', text)}
-              onBlur={() => handleBlur('email')}
-              error={touched.email ? errors.email : undefined}
-              placeholder="you@example.com"
-              leftIcon={<Mail color="#64748b" size={20} />}
-              autoCapitalize="none"
-              disabled={isLoading}
-            />
-
-            <View style={styles.passwordSection}>
-              <View style={styles.passwordHeader}>
-                <Text style={styles.passwordLabel}>Password</Text>
-                <TouchableOpacity onPress={() => setShowRequirements(!showRequirements)}>
-                  <Text style={styles.requirementsToggle}>{showRequirements ? 'Hide' : 'Show'} requirements</Text>
-                </TouchableOpacity>
-              </View>
-              <Input
-                name="password"
-                secureTextEntry={!showPassword}
-                value={formData.password}
-                onChangeText={(text) => handleChange('password', text)}
-                onBlur={() => handleBlur('password')}
-                error={touched.password ? errors.password : undefined}
-                placeholder="••••••••"
-                leftIcon={<Lock color="#64748b" size={20} />}
-                rightIcon={
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
-                  </TouchableOpacity>
-                }
-                disabled={isLoading}
-              />
-              {showRequirements && (
-                <View style={styles.requirementsContainer}>
-                  {passwordRequirements.map((req, index) => {
-                    const met = req.test(formData.password)
-                    return (
-                      <View key={index} style={styles.requirementRow}>
-                        <View style={[styles.requirementIcon, met && styles.requirementIconMet]} />
-                        <Text style={[styles.requirementText, met && styles.requirementTextMet]}>{req.label}</Text>
-                      </View>
-                    )
-                  })}
-                </View>
-              )}
-              {formData.password && (
-                <View style={styles.strengthContainer}>
-                  <View style={styles.strengthBar}>
-                    {[1, 2, 3, 4, 5].map((level) => (
-                      <View
-                        key={level}
-                        style={[styles.strengthSegment, level <= passwordStrength && styles.strengthSegmentFilled, level <= 2 && styles.strengthWeak, level === 3 && styles.strengthFair, level >= 4 && styles.strengthStrong]}
-                      />
-                    ))}
-                  </View>
-                  <Text style={styles.strengthText}>
-                    Strength: {['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'][passwordStrength - 1] || 'Very Weak'}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <Input
-              label="Confirm Password"
-              name="confirmPassword"
-              secureTextEntry={!showConfirmPassword}
-              value={formData.confirmPassword}
-              onChangeText={(text) => handleChange('confirmPassword', text)}
-              onBlur={() => handleBlur('confirmPassword')}
-              error={touched.confirmPassword ? errors.confirmPassword : undefined}
-              placeholder="••••••••"
-              leftIcon={<Lock color="#64748b" size={20} />}
-              rightIcon={
-                <TouchableOpacity
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                >
-                  {showConfirmPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
-                </TouchableOpacity>
-              }
-              disabled={isLoading}
-            />
-
-            <View style={styles.termsRow}>
-              <TouchableOpacity onPress={() => setFormData({ ...formData, terms: !formData.terms })} style={styles.checkboxContainer}>
-                <View style={[styles.checkbox, formData.terms && styles.checkboxChecked]}>
-                  {formData.terms && <CheckCircle color="white" size={16} />}
-                </View>
-                <Text style={styles.checkboxLabel}>
-                  I agree to the{' '}
-                  <Text style={styles.linkText}>Terms of Service</Text>{' '}
-                  and{' '}
-                  <Text style={styles.linkText}>Privacy Policy</Text>
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Button style={styles.submitButton} onPress={handleSubmit} disabled={isLoading} loading={isLoading}>
-              Create Account
-            </Button>
+          <View style={styles.brandWrap}>
+            <BrandLogo size="md" />
+            <Text style={[styles.title, { color: colors.text }]}>Create your account</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+              One membership unlocks every course on MadhuTechSkill
+            </Text>
           </View>
-        </Card>
 
-        {/* Divider */}
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>Or continue with</Text>
-          <View style={styles.dividerLine} />
-        </View>
+          <AppCard style={styles.card}>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <AppInput
+                  label="First Name"
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  placeholder="First"
+                  leftIcon={<User size={17} color={colors.textMuted} />}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppInput
+                  label="Last Name"
+                  value={lastName}
+                  onChangeText={setLastName}
+                  placeholder="Last"
+                />
+              </View>
+            </View>
 
-        {/* Social Buttons */}
-        <View style={styles.socialButtons}>
-          <Button variant="outline" style={styles.socialButton} onPress={() => handleSocialLogin('github')} disabled={isLoading}>
-            <GitBranch color="#f8fafc" size={20} style={styles.socialIcon} />
-            <Text style={styles.socialButtonText}>GitHub</Text>
-          </Button>
-          <Button variant="outline" style={styles.socialButton} onPress={() => handleSocialLogin('google')} disabled={isLoading}>
-            <Globe color="#f8fafc" size={20} style={styles.socialIcon} />
-            <Text style={styles.socialButtonText}>Google</Text>
-          </Button>
-        </View>
+            {/* Country code + Phone */}
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 13.5, fontWeight: '600' }}>
+                Mobile Number
+              </Text>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => setCountryIdx((i) => (i + 1) % COUNTRY_CODES.length)}
+                  style={[styles.countryBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13.5 }}>
+                    {country.label}
+                  </Text>
+                </Pressable>
+                <View style={{ flex: 1 }}>
+                  <AppInput
+                    value={phoneDigits}
+                    onChangeText={(t) => setPhoneDigits(t.replace(/\D/g, '').slice(0, country.digits))}
+                    placeholder={`${country.digits} digits`}
+                    keyboardType="phone-pad"
+                    leftIcon={<Phone size={17} color={colors.textMuted} />}
+                  />
+                </View>
+              </View>
+            </View>
 
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => router.push('/auth/login')}>
-            <Text style={styles.footerLink}>Sign in</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            {/* Email + OTP */}
+            <AppInput
+              label="Email"
+              value={email}
+              onChangeText={(t) => {
+                setEmail(t)
+                if (verificationToken) setVerificationToken('')
+              }}
+              editable={!verificationToken}
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              leftIcon={<Mail size={17} color={colors.textMuted} />}
+            />
+
+            {verificationToken ? (
+              <View style={[styles.verifiedBox, { backgroundColor: colors.successSoft }]}>
+                <ShieldCheck size={17} color={colors.success} />
+                <Text style={{ color: colors.success, fontSize: 13, fontWeight: '700' }}>
+                  Email verified
+                </Text>
+              </View>
+            ) : otpSent ? (
+              <View style={[styles.otpWrap, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+                <Text style={{ color: colors.textSecondary, fontSize: 12.5, textAlign: 'center' }}>
+                  Enter the 6-digit code sent to {email.trim().toLowerCase()}
+                </Text>
+                <OtpInput value={otpCode} onChange={setOtpCode} />
+                <AppButton
+                  title="Verify Email"
+                  size="sm"
+                  onPress={handleVerifyOtp}
+                  loading={otpBusy}
+                  fullWidth
+                />
+                <AppButton
+                  title="Resend Code"
+                  variant="ghost"
+                  size="sm"
+                  onPress={handleSendOtp}
+                  disabled={otpBusy}
+                />
+              </View>
+            ) : (
+              <AppButton
+                title="Send Verification OTP"
+                variant="outline"
+                size="sm"
+                onPress={handleSendOtp}
+                loading={otpBusy}
+                fullWidth
+              />
+            )}
+
+            <AppInput
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Min 8 chars, uppercase & number"
+              isPassword
+              error={passwordError}
+              leftIcon={<Lock size={17} color={colors.textMuted} />}
+            />
+
+            <AppInput
+              label="Confirm Password"
+              value={passwordConfirm}
+              onChangeText={setPasswordConfirm}
+              placeholder="Re-enter password"
+              isPassword
+              error={
+                passwordConfirm && password !== passwordConfirm
+                  ? 'Passwords do not match'
+                  : undefined
+              }
+              leftIcon={<Lock size={17} color={colors.textMuted} />}
+            />
+
+            <AppButton
+              title="Create Account"
+              onPress={handleRegister}
+              loading={loading}
+              size="lg"
+              fullWidth
+            />
+
+            <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
+              By creating an account, you agree to our{' '}
+              <Text
+                style={{ color: colors.primary, fontWeight: '600' }}
+                onPress={() => Linking.openURL(`${APP_CONFIG.webUrl}/terms`)}
+              >
+                Terms
+              </Text>{' '}
+              and{' '}
+              <Text
+                style={{ color: colors.primary, fontWeight: '600' }}
+                onPress={() => Linking.openURL(`${APP_CONFIG.webUrl}/privacy`)}
+              >
+                Privacy Policy
+              </Text>
+              .
+            </Text>
+          </AppCard>
+
+          <View style={styles.footer}>
+            <Text style={{ color: colors.textMuted, fontSize: 14 }}>Already have an account? </Text>
+            <Pressable onPress={() => router.replace('/(auth)/login')} hitSlop={8}>
+              <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '700' }}>Sign In</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f172a',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
+  safe: { flex: 1 },
+  scroll: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 24,
+    paddingVertical: 14,
+    maxWidth: 500,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
     justifyContent: 'center',
+    alignItems: 'flex-start',
   },
-  header: {
+  brandWrap: {
     alignItems: 'center',
-    marginBottom: 24,
-  },
-  logo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 24,
-  },
-  logoIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#3b82f6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: 'white',
-  },
-  logoTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#f8fafc',
+    gap: 6,
+    marginBottom: 18,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '800',
-    color: '#f8fafc',
-    marginBottom: 8,
+    marginTop: 6,
   },
   subtitle: {
-    fontSize: 16,
-    color: '#94a3b8',
-  },
-  card: {
-    width: '100%',
-  },
-  form: {
-    gap: 20,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  passwordSection: {
-    gap: 12,
-  },
-  passwordHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  passwordLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#cbd5e1',
-  },
-  requirementsToggle: {
-    fontSize: 13,
-    color: '#3b82f6',
-    fontWeight: '500',
-  },
-  requirementsContainer: {
-    backgroundColor: '#1e293b',
-    borderRadius: 12,
-    padding: 16,
-    gap: 8,
-  },
-  requirementRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  requirementIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#64748b',
-  },
-  requirementIconMet: {
-    backgroundColor: '#22c55e',
-    borderColor: '#22c55e',
-  },
-  requirementText: {
-    fontSize: 13,
-    color: '#94a3b8',
-  },
-  requirementTextMet: {
-    color: '#cbd5e1',
-  },
-  strengthContainer: {
-    gap: 4,
-  },
-  strengthBar: {
-    flexDirection: 'row',
-    gap: 4,
-    height: 6,
-  },
-  strengthSegment: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#334155',
-  },
-  strengthSegmentFilled: {
-    // filled via style
-  },
-  strengthWeak: {
-    backgroundColor: '#ef4444',
-  },
-  strengthFair: {
-    backgroundColor: '#f59e0b',
-  },
-  strengthStrong: {
-    backgroundColor: '#22c55e',
-  },
-  strengthText: {
-    fontSize: 11,
-    color: '#94a3b8',
+    fontSize: 13.5,
     textAlign: 'center',
   },
-  termsRow: {
-    marginTop: 8,
+  card: {
+    gap: 14,
   },
-  divider: {
+  row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginVertical: 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#334155',
-  },
-  dividerText: {
-    fontSize: 13,
-    color: '#64748b',
-  },
-  socialButtons: {
-    gap: 12,
-  },
-  socialButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 10,
-    paddingVertical: 14,
+    alignItems: 'flex-start',
+  },
+  countryBtn: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  verifiedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 10,
+  },
+  otpWrap: {
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 4,
-    marginTop: 24,
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#94a3b8',
-  },
-  footerLink: {
-    fontSize: 14,
-    color: '#3b82f6',
-    fontWeight: '600',
-  },
-  checkboxContainer: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#475569',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1e293b',
-  },
-  checkboxChecked: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
-  },
-  checkboxLabel: {
-    fontSize: 14,
-    color: '#cbd5e1',
-  },
-  linkText: {
-    color: '#3b82f6',
-    fontWeight: '600',
-  },
-  submitButton: {
-    marginTop: 8,
-  },
-  socialIcon: {
-    // icon
-  },
-  socialButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+    marginTop: 20,
+    paddingBottom: 24,
   },
 })

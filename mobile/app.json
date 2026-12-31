@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MadhuTechSkill",
-    "slug": "codestream",
+    "slug": "madhutechskills",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -10,26 +10,23 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0f172a"
+      "backgroundColor": "#f4f9fc"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.codestream.mobile",
+      "bundleIdentifier": "com.madhutechskills.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": true
-        }
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
+        "backgroundColor": "#f4f9fc",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.codestream.mobile",
+      "package": "com.madhutechskills.app",
       "predictiveBackGestureEnabled": true,
       "edgeToEdgeEnabled": true
     },
@@ -40,33 +37,25 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-av",
+      "expo-video",
       "expo-notifications",
-      "expo-splash-screen",
       [
-        "expo-font",
+        "expo-splash-screen",
         {
-          "fonts": [
-            "./assets/fonts/Inter-VariableFont_slnt,wght.ttf",
-            "./assets/fonts/JetBrainsMono-VariableFont_wght.ttf"
-          ]
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#f4f9fc",
+          "imageWidth": 260
         }
-      ],
-      "expo-video"
+      ]
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": false
     },
-    "scheme": "codestream",
+    "scheme": "madhutechskills",
     "extra": {
       "router": {
         "origin": false
-      },
-      "eas": {
-        "projectId": "your-project-id"
       }
-    },
-    "owner": "your-expo-account"
+    }
   }
 }

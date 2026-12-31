@@ -170,12 +170,12 @@ export function Header() {
   return (
     <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-40 transition-all duration-300 glass-header border-b',
+        'fixed top-0 left-0 right-0 z-40 transition-all duration-300 glass-header border-b pt-[env(safe-area-inset-top)]',
         scrolled ? 'border-border-primary shadow-md' : 'border-transparent'
       )}
     >
-      <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-        <div className="flex h-16 items-center justify-between gap-3">
+      <nav className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <div className="flex h-16 items-center justify-between gap-1.5 sm:gap-3">
           {/* Brand logo */}
           <Link
             to={isAuthenticated ? '/dashboard' : '/'}
@@ -197,7 +197,7 @@ export function Header() {
                   key={item.name}
                   to={item.href}
                   className={cn(
-                    'relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap',
+                    'relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-full text-[13px] lg:text-sm font-medium transition-colors whitespace-nowrap',
                     active
                       ? 'text-teal-800'
                       : 'text-text-secondary hover:text-text-primary'
@@ -218,10 +218,10 @@ export function Header() {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
 
             {isAuthenticated ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 sm:gap-2">
                 <NotificationDropdown
                   notifications={notificationItems}
                   onNotificationClick={handleNotificationClick}
@@ -252,7 +252,7 @@ export function Header() {
 
             {/* Mobile Menu Button */}
             <button
-              className="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
+              className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-menu"
@@ -272,9 +272,9 @@ export function Header() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.24, ease: EDITORIAL_EASE }}
-              className="md:hidden overflow-hidden border-t border-border-primary"
+              className="md:hidden overflow-y-auto max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] border-t border-border-primary"
             >
-              <div className="py-4 flex flex-col gap-1.5">
+              <div className="py-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5">
                 {navigation.map((item) => (
                   <Link
                     key={item.name}

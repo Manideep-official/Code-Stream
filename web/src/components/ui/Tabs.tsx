@@ -40,7 +40,7 @@ export const TabsList = forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-10 items-center justify-center gap-1 bg-bg-tertiary rounded-lg p-1',
+      'inline-flex min-h-10 max-w-full items-center justify-start sm:justify-center gap-1 bg-bg-tertiary rounded-lg p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
       className
     )}
     {...props}
@@ -58,7 +58,7 @@ export const TabsTrigger = forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-text-muted',
+      'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-text-muted',
       'transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
       'data-[state=active]:bg-bg-card data-[state=active]:text-text-primary data-[state=active]:shadow-sm',
       'disabled:pointer-events-none disabled:opacity-50',

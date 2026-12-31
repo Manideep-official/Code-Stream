@@ -109,8 +109,8 @@ export function InfoPage({ page }: InfoPageProps) {
 
         <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-4xl')}>
         {page === 'status' ? (
-          <Card className="p-8 space-y-6">
-            <div className="flex items-center justify-between border-b border-border-primary pb-4">
+          <Card className="p-5 sm:p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border-primary pb-4">
               <div className="flex items-center gap-3">
                 <Activity className="h-6 w-6 text-primary-600" />
                 <div>
@@ -138,7 +138,7 @@ export function InfoPage({ page }: InfoPageProps) {
             </div>
           </Card>
         ) : (
-          <Card className="p-8 space-y-5">
+          <Card className="p-5 sm:p-8 space-y-5">
             {content.body.map((para, idx) => (
               <p key={idx} className="text-text-secondary leading-relaxed">
                 {para}

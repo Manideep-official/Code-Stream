@@ -35,7 +35,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             className={cn(
-              'w-full rounded-xl bg-bg-card border px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors',
+              'w-full rounded-xl bg-bg-card border px-4 py-2.5 text-base sm:text-sm text-text-primary placeholder:text-text-muted transition-colors',
               'focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none',
               error
                 ? 'border-error-500 focus:border-error-500 focus:ring-error-500/20'
@@ -49,7 +49,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted">
+            <div className="absolute inset-y-0 right-0 pr-2 flex items-center text-text-muted [&_button]:p-1.5 [&_button]:rounded-lg">
               {rightIcon}
             </div>
           )}
@@ -95,7 +95,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            'w-full rounded-xl bg-bg-card border px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted transition-colors resize-y min-h-[100px]',
+            'w-full rounded-xl bg-bg-card border px-4 py-2.5 text-base sm:text-sm text-text-primary placeholder:text-text-muted transition-colors resize-y min-h-[100px]',
             'focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none',
             error
               ? 'border-error-500 focus:border-error-500 focus:ring-error-500/20'

@@ -572,6 +572,7 @@ export const UserMenuDropdown = forwardRef<HTMLDivElement, UserMenuDropdownProps
             top: openOffset,
             left: contentLeft,
             width: panelWidth,
+            maxWidth: 'calc(100vw - 24px)',
             borderRadius: visualPanelRadius,
             transformOrigin: `top ${align}`,
             pointerEvents: isOpen ? 'auto' : 'none',
@@ -610,7 +611,7 @@ export const UserMenuDropdown = forwardRef<HTMLDivElement, UserMenuDropdownProps
                   onFocus={() => !item.disabled && setActiveKey(rowKey)}
                   onClick={() => handleItemSelect(item)}
                   className={cn(
-                    'relative flex h-[34px] w-full cursor-pointer items-center justify-between gap-4 rounded-[9px] px-2.5 text-left text-[13px] font-normal tracking-[-0.01em] transition-colors duration-150 outline-none',
+                    'relative flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-4 rounded-[9px] px-2.5 text-left text-[13px] font-normal tracking-[-0.01em] transition-colors duration-150 outline-none',
                     'disabled:pointer-events-none disabled:opacity-35',
                     item.danger
                       ? isHighlighted

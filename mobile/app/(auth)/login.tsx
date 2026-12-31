@@ -1,296 +1,380 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Switch } from 'react-native'
-import { Link, useRouter } from 'expo-router'
-import { useAuthStore } from '../../store'
+import React, { useState } from 'react'
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
+import { useRouter } from 'expo-router'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { ArrowLeft, CheckCircle2, Lock, Mail, ShieldCheck } from 'lucide-react-native'
+import { BrandLogo } from '../../components/BrandLogo'
+import { AppButton, AppCard, AppInput, OtpInput } from '../../components/NativeUI'
+import { useTheme } from '../../hooks/useTheme'
 import { api } from '../../services/api'
-import { Button, Input, Card } from '../../components/ui'
-import { Mail, Lock, Eye, EyeOff, GitBranch, Globe, CheckCircle } from 'lucide-react-native'
-import React from 'react'
+import { useAuthStore, useUIStore } from '../../store'
+import { isMobileGoogleAuthReady } from '../../constants/config'
 
 export default function LoginScreen() {
   const router = useRouter()
-  const { login } = useAuthStore()
+  const { colors } = useTheme()
+  const loginWithTokens = useAuthStore((s) => s.loginWithTokens)
+  const showToast = useUIStore((s) => s.showToast)
 
-  const [email, setEmail] = React.useState('')
-  const [password, setPassword] = React.useState('')
-  const [showPassword, setShowPassword] = React.useState(false)
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [errors, setErrors] = React.useState<Record<string, string>>({})
+  const [mode, setMode] = useState<'password' | 'otp'>('password')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [notFoundError, setNotFoundError] = useState(false)
 
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {}
-    if (!email) newErrors.email = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) newErrors.email = 'Invalid email format'
-    if (!password) newErrors.password = 'Password is required'
-    else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters'
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
-
-  const handleSubmit = async () => {
-    if (!validateForm()) return
-
-    setIsLoading(true)
+  const handlePasswordLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail || !password) {
+      showToast('Enter your email and password', 'error')
+      return
+    }
+    setLoading(true)
     try {
-      const response = await api.login(email, password)
-      if (response.success && response.data) {
-        login(response.data.user, response.data.access, response.data.refresh)
-        require('react-native-toast-message').show({ type: 'success', text1: 'Welcome back!' })
-        router.replace('/(tabs)')
+      const res = await api.login(cleanEmail, password)
+      if (res.data?.access && res.data?.user) {
+        await loginWithTokens(res.data.user, res.data.access, res.data.refresh)
+        showToast(`Welcome back, ${res.data.user.first_name || 'Learner'}!`, 'success')
+        router.replace('/(tabs)/dashboard')
       } else {
-        require('react-native-toast-message').show({ type: 'error', text1: response.error?.message || 'Login failed' })
+        showToast('Invalid credentials', 'error')
       }
-    } catch (error: any) {
-      require('react-native-toast-message').show({ type: 'error', text1: error.response?.data?.error?.message || 'Login failed' })
+    } catch (err) {
+      showToast(api.extractError(err, 'Invalid email or password'), 'error')
     } finally {
-      setIsLoading(false)
+      setLoading(false)
     }
   }
 
-  const handleSocialLogin = (provider: 'github' | 'google') => {
-    const authUrl = `${require('../../constants/config').API_BASE_URL}/auth/social/${provider}/?next=/dashboard`
-    require('expo-web-browser').openAuthSessionAsync(authUrl, 'codestream://auth/callback')
+  const handleSendOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail.includes('@')) {
+      showToast('Enter a valid email address', 'error')
+      return
+    }
+    setNotFoundError(false)
+    setLoading(true)
+    try {
+      await api.sendOtp(cleanEmail, 'login_otp')
+      setOtpSent(true)
+      showToast('6-digit sign-in code sent to your email', 'success')
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        setNotFoundError(true)
+        showToast('No account found for this email. Create one first.', 'error')
+      } else {
+        showToast(api.extractError(err, 'Could not send OTP'), 'error')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    if (otpCode.length !== 6) {
+      showToast('Enter the 6-digit code', 'error')
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await api.verifyOtp(email.trim().toLowerCase(), otpCode, 'login_otp')
+      const data = res?.data ?? res
+      if (data?.access && data?.user) {
+        await loginWithTokens(data.user, data.access, data.refresh)
+        showToast('Signed in successfully!', 'success')
+        router.replace('/(tabs)/dashboard')
+      } else {
+        showToast('Verification failed', 'error')
+      }
+    } catch (err) {
+      showToast(api.extractError(err, 'Invalid or expired code'), 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleGooglePress = () => {
+    if (!isMobileGoogleAuthReady()) {
+      showToast('Set EXPO_PUBLIC_GOOGLE_*_CLIENT_ID in mobile/.env to enable native Google Sign-In', 'info')
+      return
+    }
+    showToast('Use Email/Password or Email OTP while Google OAuth client is pending', 'info')
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-    >
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Link href="/" style={styles.logo}>
-            <View style={styles.logoIcon}>
-              <Text style={styles.logoText}>CS</Text>
-            </View>
-            <Text style={styles.logoTitle}>CodeStream</Text>
-          </Link>
-          <Text style={styles.title}>Welcome back</Text>
-          <Text style={styles.subtitle}>Sign in to continue your learning journey</Text>
-        </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            hitSlop={12}
+            style={styles.backBtn}
+            accessibilityLabel="Go back"
+          >
+            <ArrowLeft size={22} color={colors.text} />
+          </Pressable>
 
-        <Card style={styles.card}>
-          <View style={styles.form}>
-            <Input
+          <View style={styles.brandWrap}>
+            <BrandLogo size="lg" />
+            <Text style={[styles.title, { color: colors.text }]}>Welcome back</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+              Sign in to continue your learning journey
+            </Text>
+          </View>
+
+          <AppCard style={styles.card}>
+            {/* Mode Switcher */}
+            <View style={[styles.switcher, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+              <Pressable
+                onPress={() => {
+                  setMode('password')
+                  setNotFoundError(false)
+                }}
+                style={[styles.switchTab, mode === 'password' && { backgroundColor: colors.card }]}
+              >
+                <Text
+                  style={[
+                    styles.switchText,
+                    { color: mode === 'password' ? colors.text : colors.textMuted },
+                  ]}
+                >
+                  Password
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setMode('otp')
+                  setOtpSent(false)
+                  setOtpCode('')
+                }}
+                style={[styles.switchTab, mode === 'otp' && { backgroundColor: colors.card }]}
+              >
+                <Text
+                  style={[
+                    styles.switchText,
+                    { color: mode === 'otp' ? colors.text : colors.textMuted },
+                  ]}
+                >
+                  Email OTP
+                </Text>
+              </Pressable>
+            </View>
+
+            <AppInput
               label="Email"
-              keyboardType="email-address"
               value={email}
-              onChangeText={setEmail}
-              error={errors.email}
+              onChangeText={(t) => {
+                setEmail(t)
+                if (notFoundError) setNotFoundError(false)
+              }}
               placeholder="you@example.com"
-              leftIcon={<Mail color="#64748b" size={20} />}
+              keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              disabled={isLoading}
+              leftIcon={<Mail size={18} color={colors.textMuted} />}
             />
 
-            <View style={styles.passwordContainer}>
-              <Input
-                label="Password"
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-                error={errors.password}
-                placeholder="••••••••"
-                leftIcon={<Lock color="#64748b" size={20} />}
-                rightIcon={
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff color="#64748b" size={20} /> : <Eye color="#64748b" size={20} />}
-                  </TouchableOpacity>
-                }
-                autoComplete="current-password"
-                disabled={isLoading}
-              />
-              <TouchableOpacity onPress={() => router.push('/auth/forgot-password')} style={styles.forgotPassword}>
-                <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-              </TouchableOpacity>
+            {mode === 'password' ? (
+              <>
+                <AppInput
+                  label="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Enter your password"
+                  isPassword
+                  autoComplete="password"
+                  leftIcon={<Lock size={18} color={colors.textMuted} />}
+                />
+                <Pressable
+                  onPress={() => router.push('/(auth)/forgot-password')}
+                  style={{ alignSelf: 'flex-end' }}
+                  hitSlop={8}
+                >
+                  <Text style={{ color: colors.primary, fontSize: 13.5, fontWeight: '600' }}>
+                    Forgot password?
+                  </Text>
+                </Pressable>
+                <AppButton
+                  title="Sign In"
+                  onPress={handlePasswordLogin}
+                  loading={loading}
+                  size="lg"
+                  fullWidth
+                />
+              </>
+            ) : (
+              <>
+                {notFoundError ? (
+                  <View style={[styles.alertBox, { backgroundColor: colors.errorSoft, borderColor: colors.error }]}>
+                    <Text style={{ color: colors.error, fontSize: 13, fontWeight: '600' }}>
+                      No account found for this email.
+                    </Text>
+                    <Pressable onPress={() => router.push('/(auth)/register')} hitSlop={8}>
+                      <Text style={{ color: colors.primaryDark, fontSize: 13, fontWeight: '700', marginTop: 4 }}>
+                        Create an account →
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+
+                {otpSent ? (
+                  <View style={{ gap: 14 }}>
+                    <View style={[styles.infoPill, { backgroundColor: colors.primarySoft }]}>
+                      <ShieldCheck size={16} color={colors.primaryDark} />
+                      <Text style={{ color: colors.primaryDark, fontSize: 12.5, fontWeight: '600', flex: 1 }}>
+                        Code sent to {email.trim().toLowerCase()}
+                      </Text>
+                    </View>
+                    <OtpInput value={otpCode} onChange={setOtpCode} />
+                    <AppButton
+                      title="Verify & Sign In"
+                      onPress={handleVerifyOtp}
+                      loading={loading}
+                      size="lg"
+                      fullWidth
+                    />
+                    <AppButton
+                      title="Resend Code"
+                      variant="ghost"
+                      size="sm"
+                      onPress={handleSendOtp}
+                      disabled={loading}
+                    />
+                  </View>
+                ) : (
+                  <AppButton
+                    title="Send Sign-In OTP"
+                    onPress={handleSendOtp}
+                    loading={loading}
+                    size="lg"
+                    fullWidth
+                  />
+                )}
+              </>
+            )}
+
+            <View style={styles.dividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>Or continue with</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
             </View>
 
-            <Button style={styles.submitButton} onPress={handleSubmit} disabled={isLoading} loading={isLoading}>
-              Sign In
-            </Button>
+            <AppButton
+              title="Sign in with Google"
+              variant="outline"
+              onPress={handleGooglePress}
+              icon={<CheckCircle2 size={18} color={colors.primary} />}
+              fullWidth
+            />
+          </AppCard>
+
+          <View style={styles.footer}>
+            <Text style={{ color: colors.textMuted, fontSize: 14 }}>Don't have an account? </Text>
+            <Pressable onPress={() => router.push('/(auth)/register')} hitSlop={8}>
+              <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '700' }}>Create one</Text>
+            </Pressable>
           </View>
-        </Card>
-
-        {/* Divider */}
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>Or continue with</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Social Buttons */}
-        <View style={styles.socialButtons}>
-          <Button variant="outline" style={styles.socialButton} onPress={() => handleSocialLogin('github')} disabled={isLoading}>
-            <GitBranch color="#f8fafc" size={20} style={styles.socialIcon} />
-            <Text style={styles.socialButtonText}>GitHub</Text>
-          </Button>
-          <Button variant="outline" style={styles.socialButton} onPress={() => handleSocialLogin('google')} disabled={isLoading}>
-            <Globe color="#f8fafc" size={20} style={styles.socialIcon} />
-            <Text style={styles.socialButtonText}>Google</Text>
-          </Button>
-        </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <TouchableOpacity onPress={() => router.push('/auth/register')}>
-            <Text style={styles.footerLink}>Create one</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f172a',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
+  safe: { flex: 1 },
+  scroll: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 40,
+    paddingVertical: 16,
+    maxWidth: 480,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  brandWrap: {
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 22,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+    marginTop: 6,
+  },
+  subtitle: {
+    fontSize: 14.5,
+    textAlign: 'center',
+  },
+  card: {
+    gap: 14,
+  },
+  switcher: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+  },
+  switchTab: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 8,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  header: {
-    alignItems: 'center',
-    marginBottom: 32,
+  switchText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
-  logo: {
+  alertBox: {
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  infoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+  },
+  dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 24,
-  },
-  logoIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#3b82f6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: 'white',
-  },
-  logoTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#f8fafc',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#f8fafc',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#94a3b8',
-  },
-  card: {
-    width: '100%',
-  },
-  form: {
-    gap: 20,
-  },
-  passwordContainer: {
-    gap: 8,
-  },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-  },
-  forgotPasswordText: {
-    fontSize: 14,
-    color: '#3b82f6',
-    fontWeight: '500',
-  },
-  rememberMe: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  checkboxContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#475569',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1e293b',
-  },
-  checkboxChecked: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
-  },
-  checkboxLabel: {
-    fontSize: 14,
-    color: '#cbd5e1',
-  },
-  submitButton: {
-    marginTop: 8,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginVertical: 24,
+    marginVertical: 4,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#334155',
-  },
-  dividerText: {
-    fontSize: 13,
-    color: '#64748b',
-  },
-  socialButtons: {
-    gap: 12,
-  },
-  socialButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-  },
-  socialIcon: {
-    // icon
-  },
-  socialButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 4,
-    marginTop: 32,
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#94a3b8',
-  },
-  footerLink: {
-    fontSize: 14,
-    color: '#3b82f6',
-    fontWeight: '600',
+    alignItems: 'center',
+    marginTop: 22,
+    paddingBottom: 16,
   },
 })

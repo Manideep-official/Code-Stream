@@ -58,11 +58,11 @@ export function MyCoursesPage() {
             <h1 className="text-3xl font-bold text-text-primary">My Courses</h1>
             <p className="text-text-secondary">Track your learning progress across all enrolled courses</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as any)}
-              className="px-4 py-2 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+              className="w-full sm:w-auto min-w-0 px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-base sm:text-sm text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             >
               <option value="all">All Courses</option>
               <option value="in-progress">In Progress</option>
@@ -72,7 +72,7 @@ export function MyCoursesPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="px-4 py-2 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+              className="w-full sm:w-auto min-w-0 px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-base sm:text-sm text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             >
               <option value="recent">Recently Accessed</option>
               <option value="progress">Progress</option>

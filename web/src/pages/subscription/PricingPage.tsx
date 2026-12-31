@@ -267,10 +267,10 @@ export function PricingPage() {
                     <button
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : i)}
-                      className="w-full px-6 py-4 flex items-center justify-between text-left font-bold text-navy-900 hover:bg-bg-secondary/50 transition-colors cursor-pointer"
+                      className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left font-bold text-navy-900 hover:bg-bg-secondary/50 transition-colors cursor-pointer"
                     >
-                      <span>{faq.q}</span>
-                      <ChevronDown className={cn('h-5 w-5 text-text-muted transition-transform', isOpen && 'rotate-180')} />
+                      <span className="min-w-0">{faq.q}</span>
+                      <ChevronDown className={cn('h-5 w-5 shrink-0 text-text-muted transition-transform', isOpen && 'rotate-180')} />
                     </button>
                     {isOpen && (
                       <div className="px-6 py-4 text-sm text-text-secondary border-t border-border-primary bg-bg-secondary/40">

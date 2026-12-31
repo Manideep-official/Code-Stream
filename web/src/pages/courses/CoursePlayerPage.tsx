@@ -657,7 +657,7 @@ export function CoursePlayerPage() {
 
                 <Card className="p-4 sm:p-6">
                   <Tabs defaultValue="notes" className="w-full">
-                    <TabsList className="grid w-full grid-cols-4 sm:max-w-xl">
+                    <TabsList className="w-full sm:grid sm:grid-cols-4 sm:max-w-xl">
                     <TabsTrigger value="notes">Notes</TabsTrigger>
                     <TabsTrigger value="code">Code</TabsTrigger>
                     <TabsTrigger value="resources">Resources</TabsTrigger>
@@ -679,9 +679,9 @@ export function CoursePlayerPage() {
                       <div className="space-y-4">
                         {currentLesson.code_snippets.map((snippet: any, i: number) => (
                           <div key={i} className="code-block">
-                            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#243b53] bg-[#0a1c2e]">
-                              <h4 className="font-semibold text-sm text-white">{snippet.title || `Snippet ${i + 1}`}</h4>
-                              <Badge variant="primary" size="sm">{snippet.language || 'code'}</Badge>
+                            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[#243b53] bg-[#0a1c2e]">
+                              <h4 className="font-semibold text-sm text-white min-w-0 truncate">{snippet.title || `Snippet ${i + 1}`}</h4>
+                              <Badge variant="primary" size="sm" className="shrink-0">{snippet.language || 'code'}</Badge>
                             </div>
                             <pre><code>{snippet.code}</code></pre>
                           </div>
@@ -696,11 +696,11 @@ export function CoursePlayerPage() {
                     {currentLesson?.resources?.length ? (
                       <div className="space-y-3">
                         {currentLesson.resources.map((resource: any, i: number) => (
-                          <div key={i} className="flex items-center justify-between p-4 bg-bg-secondary rounded-xl border border-border-primary">
-                            <div className="flex items-center gap-4">
-                              <FileText className="h-5 w-5 text-primary-600" />
-                              <div>
-                                <p className="font-semibold text-navy-900">{resource.title}</p>
+                          <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-bg-secondary rounded-xl border border-border-primary">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <FileText className="h-5 w-5 shrink-0 text-primary-600" />
+                              <div className="min-w-0">
+                                <p className="font-semibold text-navy-900 truncate">{resource.title}</p>
                                 <p className="text-xs text-text-muted">{formatFileSize(resource.file_size || 0)}</p>
                               </div>
                             </div>
@@ -741,13 +741,13 @@ export function CoursePlayerPage() {
                       </div>
                     ) : (
                       <div className="space-y-6">
-                        <div className="flex items-center justify-between border-b border-border-primary pb-4">
-                          <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-primary pb-4">
+                          <div className="min-w-0">
                             <h3 className="font-bold text-navy-900 text-lg">{quizData.title}</h3>
                             <p className="text-xs text-text-muted">Passing Score: {quizData.passing_score}%</p>
                           </div>
                           {quizResult && (
-                            <Badge variant={quizResult.passed ? 'success' : 'error'} size="lg">
+                            <Badge variant={quizResult.passed ? 'success' : 'error'} size="lg" className="shrink-0">
                               Score: {quizResult.score}% ({quizResult.correct}/{quizResult.total})
                             </Badge>
                           )}

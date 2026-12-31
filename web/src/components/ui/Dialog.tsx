@@ -37,7 +37,7 @@ export const DialogContent = forwardRef<
       ref={ref}
       className={cn(
         'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-bg-card border border-border-primary rounded-xl shadow-xl animate-slide-up',
-        'max-h-[90vh] overflow-y-auto p-6',
+        'max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
         size === 'sm' && 'max-w-sm w-[calc(100%-2rem)]',
         size === 'md' && 'max-w-md w-[calc(100%-2rem)]',
         size === 'lg' && 'max-w-lg w-[calc(100%-2rem)]',
@@ -49,7 +49,7 @@ export const DialogContent = forwardRef<
     >
       {children}
       <DialogPrimitive.Close
-        className="absolute top-4 right-4 rounded-lg p-1 text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="absolute top-3 right-3 rounded-lg p-2 text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 min-w-[36px] min-h-[36px] flex items-center justify-center"
         aria-label="Close"
       >
         <X className="h-5 w-5" aria-hidden="true" />
@@ -118,7 +118,7 @@ export const DialogFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEle
   ({ className, children, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('flex items-center justify-end gap-2 px-6 py-4 border-t border-border-primary bg-bg-secondary/50', className)}
+      className={cn('flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 px-4 sm:px-6 py-4 border-t border-border-primary bg-bg-secondary/50', className)}
       {...props}
     >
       {children}

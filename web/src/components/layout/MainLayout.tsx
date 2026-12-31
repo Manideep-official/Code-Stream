@@ -35,10 +35,10 @@ interface MainLayoutProps {
 
 export function MainLayout({ children, showHeader = true, showFooter = true, className }: MainLayoutProps) {
   return (
-    <div className={cn('min-h-screen flex flex-col bg-bg-primary text-text-primary', className)}>
+    <div className={cn('min-h-[100dvh] flex flex-col bg-bg-primary text-text-primary', className)}>
       <ScrollProgressBar />
       {showHeader && <Header />}
-      <main className={cn('flex-1', showHeader && 'pt-16')} id="main-content">
+      <main className={cn('flex-1', showHeader && 'pt-[calc(4rem+env(safe-area-inset-top))]')} id="main-content">
         <PageTransition>{children}</PageTransition>
       </main>
       {showFooter && <Footer />}
@@ -55,7 +55,7 @@ export function AuthLayout({ children, className }: AuthLayoutProps) {
   return (
     <div
       className={cn(
-        'min-h-screen flex items-center justify-center hero-gradient editorial-grid px-4 py-10 sm:py-14 relative overflow-x-hidden',
+        'min-h-[100dvh] flex items-center justify-center hero-gradient editorial-grid px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-14 relative overflow-x-clip',
         className
       )}
     >
@@ -105,9 +105,9 @@ interface Lesson {
 
 export function CourseLayout({ children, course, showSidebar = false, className }: CourseLayoutProps) {
   return (
-    <div className={cn('min-h-screen flex bg-bg-primary text-text-primary', className)}>
+    <div className={cn('min-h-[100dvh] flex flex-col bg-bg-primary text-text-primary', className)}>
       <Header />
-      <div className="flex-1 flex flex-col lg:pt-16">
+      <div className="flex-1 flex flex-col pt-[calc(4rem+env(safe-area-inset-top))]">
         {course && showSidebar && <CourseSidebarWrapper course={course} />}
         <main className="flex-1 lg:ml-0" id="main-content">
           {children}
@@ -153,11 +153,11 @@ export function DashboardLayout({ children, className }: DashboardLayoutProps) {
   }
 
   return (
-    <div className={cn('min-h-screen flex flex-col lg:flex-row bg-bg-primary text-text-primary', className)}>
+    <div className={cn('min-h-[100dvh] flex flex-col lg:flex-row bg-bg-primary text-text-primary', className)}>
       <ScrollProgressBar />
 
       {/* Mobile / tablet compact bar + horizontal pill nav (no desktop top navbar) */}
-      <div className="lg:hidden sticky top-0 z-30 bg-bg-card/95 backdrop-blur border-b border-border-primary">
+      <div className="lg:hidden sticky top-0 z-30 bg-bg-card/95 backdrop-blur border-b border-border-primary pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between px-4 h-14 border-b border-border-primary/70">
           <Link to="/dashboard" className="flex items-center shrink-0" aria-label="MadhuTechSkill Home">
             <BrandLogo size="sm" />
@@ -165,13 +165,13 @@ export function DashboardLayout({ children, className }: DashboardLayoutProps) {
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-error-600 px-2.5 py-1.5 rounded-lg hover:bg-bg-tertiary transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-error-600 px-3 py-2 min-h-[36px] rounded-lg hover:bg-bg-tertiary transition-colors cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             Sign Out
           </button>
         </div>
-        <div className="overflow-x-auto bg-bg-secondary/70">
+        <div className="overflow-x-auto bg-bg-secondary/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <DashboardSidebar mobile user={user} onLogout={handleLogout} />
         </div>
       </div>
@@ -181,7 +181,7 @@ export function DashboardLayout({ children, className }: DashboardLayoutProps) {
         <DashboardSidebar user={user} onLogout={handleLogout} />
       </aside>
 
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8" id="main-content">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]" id="main-content">
         <PageTransition>{children}</PageTransition>
       </main>
     </div>
@@ -287,7 +287,7 @@ function DashboardSidebar({
               key={item.name}
               to={item.href}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                'inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
                 active
                   ? 'bg-primary-100 text-teal-800 border border-primary-300/60'
                   : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'

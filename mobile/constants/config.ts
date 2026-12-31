@@ -1,39 +1,36 @@
-export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api/v1'
-export const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || ''
-export const FRONTEND_URL = process.env.EXPO_PUBLIC_FRONTEND_URL || 'http://localhost:3000'
-
 export const APP_CONFIG = {
-  name: 'CodeStream',
-  version: '1.0.0',
-  bundleIdentifier: 'com.codestream.mobile',
-}
+  name: 'MadhuTechSkill',
+  tagline: 'Engineering Education Platform',
+  bundleId: 'com.madhutechskills.app',
+  scheme: 'madhutechskills',
+  supportEmail: 'support@madhutechskills.com',
+  apiBaseUrl: (process.env.EXPO_PUBLIC_API_URL || 'https://api.madhutechskills.com/api/v1').replace(/\/$/, ''),
+  webUrl: (process.env.EXPO_PUBLIC_WEB_URL || 'https://course.madhutechskills.com').replace(/\/$/, ''),
+  firebase: {
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '',
+    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'mts-courses.firebaseapp.com',
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'mts-courses',
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '',
+  },
+  googleOAuth: {
+    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
+    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '',
+    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
+  },
+  storageKeys: {
+    accessToken: 'mts_access_token',
+    refreshToken: 'mts_refresh_token',
+    deviceId: 'mts_device_id',
+    authUser: 'mts_auth_user',
+    theme: 'mts_theme_mode',
+  },
+} as const
 
-export const STORAGE_KEYS = {
-  ACCESS_TOKEN: 'cs_access_token',
-  REFRESH_TOKEN: 'cs_refresh_token',
-  USER_PREFERENCES: 'cs_user_preferences',
-  THEME: 'cs_theme',
-  ONBOARDING_COMPLETE: 'cs_onboarding_complete',
-}
-
-export const VIDEO_QUALITIES = [
-  { label: 'Auto', value: 'auto', bitrate: 0 },
-  { label: '1080p', value: '1080p', bitrate: 5000000 },
-  { label: '720p', value: '720p', bitrate: 2500000 },
-  { label: '480p', value: '480p', bitrate: 1000000 },
-  { label: '360p', value: '360p', bitrate: 600000 },
-]
-
-export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
-
-export const HEARTBEAT_INTERVAL = 10000 // 10 seconds
-export const AUTO_COMPLETE_THRESHOLD = 0.9 // 90%
-
-export const LANGUAGES = [
-  'Python', 'JavaScript', 'TypeScript', 'Java', 'C', 'C++', 'Go', 'Rust',
-  'Full Stack', 'DevOps', 'DSA', 'Systems', 'React', 'Node.js', 'Django'
-]
-
-export const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
-
-export const THEMES = ['light', 'dark', 'system'] as const
+export const isMobileGoogleAuthReady = (): boolean =>
+  Boolean(
+    APP_CONFIG.firebase.apiKey &&
+      APP_CONFIG.firebase.projectId &&
+      (APP_CONFIG.googleOAuth.iosClientId ||
+        APP_CONFIG.googleOAuth.androidClientId ||
+        APP_CONFIG.googleOAuth.webClientId)
+  )

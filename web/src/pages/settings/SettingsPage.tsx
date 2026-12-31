@@ -123,7 +123,7 @@ export function SettingsPage() {
         </div>
 
         <Tabs defaultValue="account" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="w-full sm:grid sm:grid-cols-4">
             <TabsTrigger value="account"><User className="h-4 w-4 mr-2" /> Account</TabsTrigger>
             <TabsTrigger value="preferences"><Palette className="h-4 w-4 mr-2" /> Preferences</TabsTrigger>
             <TabsTrigger value="notifications"><Bell className="h-4 w-4 mr-2" /> Notifications</TabsTrigger>
@@ -352,12 +352,12 @@ export function SettingsPage() {
                 {showSessions ? 'Hide Sessions' : 'View Sessions'}
               </Button>
               {showSessions && (
-                <div className="mt-4 p-4 rounded-xl bg-bg-secondary border border-border-primary flex items-center justify-between text-sm">
-                  <div>
+                <div className="mt-4 p-4 rounded-xl bg-bg-secondary border border-border-primary flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div className="min-w-0">
                     <p className="font-semibold text-navy-900">Current Desktop Session</p>
-                    <p className="text-xs text-text-muted">JWT Bearer Session • Signed in as {user?.email}</p>
+                    <p className="text-xs text-text-muted break-all">JWT Bearer Session • Signed in as {user?.email}</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-success-100 text-success-700 text-xs font-semibold">Active</span>
+                  <span className="shrink-0 px-2.5 py-1 rounded-full bg-success-100 text-success-700 text-xs font-semibold">Active</span>
                 </div>
               )}
             </Card>
@@ -388,7 +388,7 @@ export function SettingsPage() {
                       </button>
                     }
                   />
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       variant="destructive"
                       disabled={!deletePassword.trim()}
@@ -425,8 +425,8 @@ export function SettingsPage() {
 
 function NotificationToggle({ label, description, value, onChange }: { label: string; description: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer">
-      <div>
+    <label className="flex items-center justify-between gap-4 cursor-pointer">
+      <div className="min-w-0">
         <p className="font-medium text-text-primary">{label}</p>
         <p className="text-sm text-text-muted">{description}</p>
       </div>
@@ -434,7 +434,7 @@ function NotificationToggle({ label, description, value, onChange }: { label: st
         type="checkbox"
         checked={value}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 rounded border-border-primary text-primary-600 focus:ring-2 focus:ring-primary-500/20"
+        className="h-5 w-5 shrink-0 rounded border-border-primary text-primary-600 focus:ring-2 focus:ring-primary-500/20"
       />
     </label>
   )

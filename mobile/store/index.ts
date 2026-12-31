@@ -1,263 +1,178 @@
 import { create } from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
-import { mmkvStorage } from './mmkvStorage'
-import type { User, UserPreferences, Theme } from '../types'
+import * as Haptics from 'expo-haptics'
+import type { User } from '../types'
+import {
+  clearTokens,
+  getAccessToken,
+  getCachedUser,
+  getRefreshToken,
+  getSavedTheme,
+  saveTheme,
+  saveTokens,
+  setCachedUser,
+} from '../services/storage'
+import { api } from '../services/api'
 
-// Auth Store
 interface AuthState {
   user: User | null
-  accessToken: string | null
-  refreshToken: string | null
   isAuthenticated: boolean
+  hasActiveSubscription: boolean
   isLoading: boolean
-  setUser: (user: User | null) => void
-  setTokens: (accessToken: string | null, refreshToken: string | null) => void
-  login: (user: User, accessToken: string, refreshToken: string) => void
+  hydrate: () => Promise<void>
+  loginWithTokens: (user: User, access: string, refresh?: string) => Promise<void>
+  setUser: (user: User | null) => Promise<void>
   logout: () => Promise<void>
-  updateUser: (data: Partial<User>) => void
-  updatePreferences: (preferences: Partial<UserPreferences>) => void
-  setLoading: (loading: boolean) => void
-  hydrate: () => void
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
-      user: null,
-      accessToken: null,
-      refreshToken: null,
-      isAuthenticated: false,
-      isLoading: true,
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  isAuthenticated: false,
+  hasActiveSubscription: false,
+  isLoading: true,
 
-      setUser: (user) => set({ user, isAuthenticated: !!user }),
+  hydrate: async () => {
+    try {
+      const [cached, access, refresh] = await Promise.all([
+        getCachedUser(),
+        getAccessToken(),
+        getRefreshToken(),
+      ])
 
-      setTokens: (accessToken, refreshToken) => set({ accessToken, refreshToken }),
-
-      login: (user, accessToken, refreshToken) => {
-        set({ user, accessToken, refreshToken, isAuthenticated: true })
-      },
-
-      logout: async () => {
-        set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false })
-      },
-
-      updateUser: (data) =>
-        set((state) => ({
-          user: state.user ? { ...state.user, ...data } : null,
-        })),
-
-      updatePreferences: (preferences) =>
-        set((state) => ({
-          user: state.user
-            ? { ...state.user, preferences: { ...state.user.preferences, ...preferences } }
-            : null,
-        })),
-
-      setLoading: (isLoading) => set({ isLoading }),
-
-      hydrate: () => {
-        set({ isLoading: false })
-      },
-    }),
-    {
-      name: 'codestream-auth',
-      storage: createJSONStorage(() => mmkvStorage),
-      partialize: (state) => ({
-        user: state.user,
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
-      }),
-      onRehydrateStorage: () => (state) => {
-        state?.hydrate()
-      },
-    }
-  )
-)
-
-// UI Store
-interface UIState {
-  theme: Theme
-  sidebarOpen: boolean
-  toasts: Toast[]
-  modals: Record<string, ModalState>
-  setTheme: (theme: Theme) => void
-  toggleSidebar: () => void
-  setSidebarOpen: (open: boolean) => void
-  addToast: (toast: Omit<Toast, 'id'>) => string
-  removeToast: (id: string) => void
-  openModal: (key: string, data?: unknown) => void
-  closeModal: (key: string) => void
-}
-
-export interface Toast {
-  id: string
-  type: 'success' | 'error' | 'warning' | 'info' | 'loading'
-  message: string
-  duration?: number
-}
-
-export interface ModalState {
-  isOpen: boolean
-  data?: unknown
-}
-
-export const useUIStore = create<UIState>()(
-  persist(
-    (set) => ({
-      theme: 'system',
-      sidebarOpen: false,
-      toasts: [],
-      modals: {},
-
-      setTheme: (theme) => set({ theme }),
-
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
-
-      addToast: (toast) => {
-        const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-        const newToast = { ...toast, id }
-        set((state) => ({ toasts: [...state.toasts, newToast] }))
-        return id
-      },
-
-      removeToast: (id) =>
-        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
-
-      openModal: (key, data) =>
-        set((state) => ({
-          modals: { ...state.modals, [key]: { isOpen: true, data } },
-        })),
-
-      closeModal: (key) =>
-        set((state) => ({
-          modals: { ...state.modals, [key]: { isOpen: false, data: undefined } },
-        })),
-    }),
-    {
-      name: 'codestream-ui',
-      storage: createJSONStorage(() => mmkvStorage),
-      partialize: (state) => ({
-        theme: state.theme,
-        sidebarOpen: state.sidebarOpen,
-      }),
-    }
-  )
-)
-
-// Video Player Store
-interface PlayerState {
-  currentLessonId: number | null
-  isPlaying: boolean
-  currentTime: number
-  duration: number
-  volume: number
-  playbackRate: number
-  quality: string
-  isFullscreen: boolean
-  isPiP: boolean
-  setCurrentLesson: (lessonId: number | null) => void
-  setPlaying: (playing: boolean) => void
-  setCurrentTime: (time: number) => void
-  setDuration: (duration: number) => void
-  setVolume: (volume: number) => void
-  setPlaybackRate: (rate: number) => void
-  setQuality: (quality: string) => void
-  setFullscreen: (fullscreen: boolean) => void
-  setPiP: (pip: boolean) => void
-  reset: () => void
-}
-
-export const usePlayerStore = create<PlayerState>((set) => ({
-  currentLessonId: null,
-  isPlaying: false,
-  currentTime: 0,
-  duration: 0,
-  volume: 1,
-  playbackRate: 1,
-  quality: 'auto',
-  isFullscreen: false,
-  isPiP: false,
-
-  setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
-
-  setPlaying: (isPlaying) => set({ isPlaying }),
-
-  setCurrentTime: (currentTime) => set({ currentTime }),
-
-  setDuration: (duration) => set({ duration }),
-
-  setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
-
-  setPlaybackRate: (playbackRate) => set({ playbackRate }),
-
-  setQuality: (quality) => set({ quality }),
-
-  setFullscreen: (isFullscreen) => set({ isFullscreen }),
-
-  setPiP: (isPiP) => set({ isPiP }),
-
-  reset: () =>
-    set({
-      currentLessonId: null,
-      isPlaying: false,
-      currentTime: 0,
-      duration: 0,
-      volume: 1,
-      playbackRate: 1,
-      quality: 'auto',
-      isFullscreen: false,
-      isPiP: false,
-    }),
-}))
-
-// Course Player Store (for curriculum sidebar state)
-interface CoursePlayerState {
-  currentCourseSlug: string | null
-  currentLessonId: number | null
-  expandedModules: Set<number>
-  completedLessons: Set<number>
-  setCurrentCourse: (slug: string | null) => void
-  setCurrentLesson: (lessonId: number | null) => void
-  toggleModule: (moduleId: number) => void
-  markLessonComplete: (lessonId: number) => void
-  reset: () => void
-}
-
-export const useCoursePlayerStore = create<CoursePlayerState>((set) => ({
-  currentCourseSlug: null,
-  currentLessonId: null,
-  expandedModules: new Set(),
-  completedLessons: new Set(),
-
-  setCurrentCourse: (slug) => set({ currentCourseSlug: slug, expandedModules: new Set(), completedLessons: new Set() }),
-
-  setCurrentLesson: (lessonId) => set({ currentLessonId: lessonId }),
-
-  toggleModule: (moduleId) =>
-    set((state) => {
-      const newExpanded = new Set(state.expandedModules)
-      if (newExpanded.has(moduleId)) {
-        newExpanded.delete(moduleId)
-      } else {
-        newExpanded.add(moduleId)
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached) as User
+          set({
+            user: parsed,
+            isAuthenticated: true,
+            hasActiveSubscription: !!parsed.has_active_subscription,
+          })
+        } catch {
+          await setCachedUser(null)
+        }
       }
-      return { expandedModules: newExpanded }
-    }),
 
-  markLessonComplete: (lessonId) =>
-    set((state) => {
-      const newCompleted = new Set(state.completedLessons)
-      newCompleted.add(lessonId)
-      return { completedLessons: newCompleted }
-    }),
+      if (access || refresh) {
+        if (!access && refresh) {
+          const tokens = await api.refreshAccessToken(refresh)
+          await saveTokens(tokens.access, tokens.refresh)
+        }
+        const me = await api.getCurrentUser()
+        if (me.data) {
+          await setCachedUser(JSON.stringify(me.data))
+          set({
+            user: me.data,
+            isAuthenticated: true,
+            hasActiveSubscription: !!me.data.has_active_subscription,
+            isLoading: false,
+          })
+          return
+        }
+      }
 
-  reset: () =>
+      if (cached && !access && !refresh) {
+        await setCachedUser(null)
+        set({ user: null, isAuthenticated: false, hasActiveSubscription: false })
+      }
+    } catch {
+      await clearTokens()
+      await setCachedUser(null)
+      set({ user: null, isAuthenticated: false, hasActiveSubscription: false })
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  loginWithTokens: async (user, access, refresh) => {
+    await saveTokens(access, refresh)
+    await setCachedUser(JSON.stringify(user))
     set({
-      currentCourseSlug: null,
-      currentLessonId: null,
-      expandedModules: new Set(),
-      completedLessons: new Set(),
-    }),
+      user,
+      isAuthenticated: true,
+      hasActiveSubscription: !!user.has_active_subscription,
+      isLoading: false,
+    })
+  },
+
+  setUser: async (user) => {
+    await setCachedUser(user ? JSON.stringify(user) : null)
+    set({
+      user,
+      isAuthenticated: !!user,
+      hasActiveSubscription: !!user?.has_active_subscription,
+    })
+  },
+
+  logout: async () => {
+    const refresh = await getRefreshToken()
+    await api.logout(refresh)
+    await setCachedUser(null)
+    set({
+      user: null,
+      isAuthenticated: false,
+      hasActiveSubscription: false,
+    })
+  },
 }))
+
+export type ToastKind = 'success' | 'error' | 'info'
+
+export interface ToastMessage {
+  id: string
+  kind: ToastKind
+  text: string
+}
+
+interface UIState {
+  themeMode: 'light' | 'dark' | 'system'
+  toast: ToastMessage | null
+  hydrateTheme: () => Promise<void>
+  setThemeMode: (mode: 'light' | 'dark' | 'system') => Promise<void>
+  showToast: (text: string, kind?: ToastKind) => void
+  clearToast: () => void
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+export const useUIStore = create<UIState>((set) => ({
+  themeMode: 'light',
+  toast: null,
+
+  hydrateTheme: async () => {
+    const mode = await getSavedTheme()
+    set({ themeMode: mode })
+  },
+
+  setThemeMode: async (mode) => {
+    await saveTheme(mode)
+    set({ themeMode: mode })
+    try {
+      await Haptics.selectionAsync()
+    } catch {}
+  },
+
+  showToast: (text, kind = 'info') => {
+    if (toastTimer) clearTimeout(toastTimer)
+    set({ toast: { id: String(Date.now()), kind, text } })
+    if (kind === 'success') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+    } else if (kind === 'error') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {})
+    }
+    toastTimer = setTimeout(() => {
+      set({ toast: null })
+    }, 3200)
+  },
+
+  clearToast: () => {
+    if (toastTimer) clearTimeout(toastTimer)
+    set({ toast: null })
+  },
+}))
+
+export function triggerHaptic(type: 'light' | 'selection' = 'light') {
+  if (type === 'selection') {
+    Haptics.selectionAsync().catch(() => {})
+  } else {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+  }
+}

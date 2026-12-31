@@ -435,15 +435,47 @@ export const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropd
 
     const { blur, matrix, filterPad, triggerSize, detachGap, dropInset, rawPanelRadius, visualPanelRadius } = GOOEY
 
+    const [viewportShift, setViewportShift] = useState(0)
+    const [effectivePanelWidth, setEffectivePanelWidth] = useState(panelWidth)
+
+    useLayoutEffect(() => {
+      const updateBounds = () => {
+        if (typeof window === 'undefined' || !rootRef.current) return
+        const vw = window.innerWidth
+        const margin = 12
+        const nextWidth = Math.min(panelWidth, Math.max(220, vw - margin * 2))
+        setEffectivePanelWidth(nextWidth)
+        const rect = rootRef.current.getBoundingClientRect()
+        const baseLeft =
+          align === 'left'
+            ? 0
+            : align === 'right'
+              ? triggerSize - nextWidth
+              : (triggerSize - nextWidth) / 2
+        const screenLeft = rect.left + baseLeft
+        const screenRight = screenLeft + nextWidth
+        let shift = 0
+        if (screenLeft < margin) {
+          shift = margin - screenLeft
+        } else if (screenRight > vw - margin) {
+          shift = vw - margin - screenRight
+        }
+        setViewportShift((prev) => (Math.abs(prev - shift) < 0.5 ? prev : shift))
+      }
+      updateBounds()
+      window.addEventListener('resize', updateBounds)
+      return () => window.removeEventListener('resize', updateBounds)
+    }, [align, isOpen, panelWidth, triggerSize])
+
     const contentLeft =
-      align === 'left'
+      (align === 'left'
         ? 0
         : align === 'right'
-          ? triggerSize - panelWidth
-          : (triggerSize - panelWidth) / 2
+          ? triggerSize - effectivePanelWidth
+          : (triggerSize - effectivePanelWidth) / 2) + viewportShift
 
     const minLeft = Math.min(0, contentLeft)
-    const maxRight = Math.max(triggerSize, contentLeft + panelWidth)
+    const maxRight = Math.max(triggerSize, contentLeft + effectivePanelWidth)
     const unionWidth = maxRight - minLeft
 
     const openOffset = triggerSize + detachGap
@@ -524,7 +556,7 @@ export const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropd
                   ? {
                       x: openX,
                       y: openOffset,
-                      width: panelWidth,
+                      width: effectivePanelWidth,
                       height: panelHeight,
                       borderRadius: reducedMotion ? visualPanelRadius : rawPanelRadius,
                     }
@@ -611,7 +643,7 @@ export const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropd
           style={{
             top: openOffset,
             left: contentLeft,
-            width: panelWidth,
+            width: effectivePanelWidth,
             maxWidth: 'calc(100vw - 24px)',
             borderRadius: visualPanelRadius,
             pointerEvents: isOpen ? 'auto' : 'none',

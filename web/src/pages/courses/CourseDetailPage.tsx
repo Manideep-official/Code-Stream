@@ -197,9 +197,9 @@ export function CourseDetailPage() {
                 Back to Catalog
               </Link>
             )}
-            <div className="grid lg:grid-cols-3 gap-8 items-start">
-            {/* Left Overview */}
-            <div className="lg:col-span-2 space-y-6">
+            <div className={cn('grid gap-8 items-start', isAuthenticated ? 'xl:grid-cols-3' : 'lg:grid-cols-3')}>
+              {/* Left Overview */}
+              <div className={cn('space-y-6', isAuthenticated ? 'xl:col-span-2' : 'lg:col-span-2')}>
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-navy-900 border border-border-primary shadow-md">
                 {course.thumbnail_url ? (
                   <img src={course.thumbnail_url} alt={course.title} className="w-full h-full object-cover" />
@@ -241,7 +241,7 @@ export function CourseDetailPage() {
 
               {course.instructor_name && (
                 <Card className="flex items-center gap-4 p-4">
-                  <div className="w-12 h-12 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-lg">
+                  <div className="w-12 h-12 shrink-0 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-lg">
                     {course.instructor_name.split(' ').map((n: string) => n[0]).join('')}
                   </div>
                   <div>
@@ -384,7 +384,7 @@ export function CourseDetailPage() {
       <div className={cn(!isAuthenticated && 'container mx-auto px-4 sm:px-6 lg:px-8 py-10')}>
         <Card className="p-6">
           <Tabs defaultValue="curriculum" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 max-w-md">
+            <TabsList className="w-full sm:grid sm:grid-cols-3 sm:max-w-md">
               <TabsTrigger value="curriculum">Curriculum</TabsTrigger>
               <TabsTrigger value="description">Overview</TabsTrigger>
               <TabsTrigger value="resources">Resources</TabsTrigger>
@@ -434,12 +434,12 @@ export function CourseDetailPage() {
                   {allResources.map((resource: any, i: number) => (
                     <div
                       key={i}
-                      className="flex items-center justify-between p-4 bg-bg-secondary border border-border-primary rounded-xl"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-bg-secondary border border-border-primary rounded-xl"
                     >
-                      <div className="flex items-center gap-4">
-                        <Code className="h-5 w-5 text-primary-600" />
-                        <div>
-                          <p className="font-semibold text-navy-900">{resource.title}</p>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Code className="h-5 w-5 shrink-0 text-primary-600" />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-navy-900 truncate">{resource.title}</p>
                           <p className="text-xs text-text-muted">
                             {resource.lessonTitle} • {formatFileSize(resource.file_size || 0)}
                           </p>
@@ -479,8 +479,8 @@ function LessonRow({
   const isLocked = !lesson.is_preview && !hasAccess
 
   return (
-    <div className="px-5 py-3.5 flex items-center gap-4 hover:bg-bg-secondary/60 transition-colors">
-      <div className="w-6 text-center text-sm font-semibold text-text-muted">{lesson.order}</div>
+    <div className="px-4 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 hover:bg-bg-secondary/60 transition-colors">
+      <div className="w-6 shrink-0 text-center text-sm font-semibold text-text-muted">{lesson.order}</div>
       <div className="flex-shrink-0">
         {isCompleted ? (
           <CheckCircle className="h-5 w-5 text-success-500" />
@@ -490,17 +490,20 @@ function LessonRow({
           <PlayCircle className="h-5 w-5 text-primary-600" />
         )}
       </div>
-      <div className="flex-1 min-w-0">
-        <p className={cn('font-medium truncate', isLocked ? 'text-text-muted' : 'text-navy-900')}>
-          {lesson.title}
+      <div className="flex-1 min-w-0 basis-[160px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className={cn('font-medium break-words', isLocked ? 'text-text-muted' : 'text-navy-900')}>
+            {lesson.title}
+          </p>
           {lesson.is_preview && (
-            <Badge variant="primary" size="sm" className="ml-2">
+            <Badge variant="primary" size="sm" className="shrink-0">
               Free Preview
             </Badge>
           )}
-        </p>
+        </div>
         <p className="text-xs text-text-muted">{formatDurationShort(lesson.duration_seconds || 0)}</p>
       </div>
+      <div className="shrink-0 ml-auto">
       {!isLocked ? (
         <Button variant="ghost" size="sm" className="text-primary-600" asChild>
           <Link to={`/courses/${courseSlug}/learn?lesson=${lesson.id}`}>
@@ -512,6 +515,7 @@ function LessonRow({
           <Link to="/pricing">Unlock</Link>
         </Button>
       )}
+      </div>
     </div>
   )
 }

@@ -40,22 +40,22 @@ const socialLinks = [
 export function Footer() {
   return (
     <footer className="bg-bg-secondary border-t border-border-primary" role="contentinfo">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 pb-[max(3rem,env(safe-area-inset-bottom))]">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
           {/* Brand */}
-          <div className="col-span-2 lg:col-span-1">
+          <div className="col-span-2 md:col-span-4 lg:col-span-1">
             <Link to="/" className="inline-flex items-center mb-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" aria-label="MadhuTechSkill Home">
               <BrandLogo size="md" />
             </Link>
             <p className="text-text-muted text-sm mb-6 max-w-xs leading-relaxed">
               Practical software engineering education built for real-world careers. One membership, full access to every track, lab, and verified credential.
             </p>
-            <div className="flex gap-4">
+            <div className="flex gap-1.5 -ml-2">
               {socialLinks.map((social) => (
                 <a
                   key={social.name}
                   href={social.href}
-                  className="text-text-muted hover:text-text-primary transition-colors"
+                  className="p-2.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors"
                   aria-label={social.name}
                   target="_blank"
                   rel="noopener noreferrer"

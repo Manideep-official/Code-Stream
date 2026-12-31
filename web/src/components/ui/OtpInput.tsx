@@ -75,7 +75,7 @@ export function OtpInput({
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-center gap-2 sm:gap-2.5" role="group" aria-label="One-time verification code">
+      <div className="flex items-center justify-center gap-1.5 sm:gap-2.5" role="group" aria-label="One-time verification code">
         {digits.map((digit, idx) => (
           <input
             key={idx}
@@ -96,7 +96,7 @@ export function OtpInput({
             onKeyDown={(e) => handleKeyDown(idx, e)}
             onPaste={handlePaste}
             className={cn(
-              'w-10 h-12 sm:w-12 sm:h-14 rounded-xl border bg-bg-card text-center font-mono text-xl font-bold text-text-primary transition-all',
+              'flex-1 min-w-0 max-w-11 sm:max-w-12 h-11 sm:h-14 rounded-xl border bg-bg-card text-center font-mono text-lg sm:text-xl font-bold text-text-primary transition-all',
               'focus:outline-none focus:ring-2 focus:border-primary-500 focus:ring-primary-500/20',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               error

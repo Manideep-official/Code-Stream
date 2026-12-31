@@ -313,7 +313,7 @@ export function BillingPage() {
                   key={evt.id}
                   className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-bg-secondary border border-border-primary text-sm"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-start sm:items-center gap-3">
                     <Badge variant="primary" size="sm">{evt.event_type_display || evt.event_type}</Badge>
                     <span className="text-text-primary font-medium">{evt.description}</span>
                   </div>

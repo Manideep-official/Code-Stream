@@ -1,216 +1,197 @@
-# CodeStream (MTS Courses)
+# MadhuTechSkill
 
-> **Next-Generation OTT Subscription Platform for Programming Education**
+Subscription-based engineering education platform delivering structured programming courses, adaptive HLS video streaming, interactive quizzes, progress tracking, and verifiable PDF certificates.
 
-CodeStream is a Netflix-style subscription platform for learning programming. One subscription unlocks unlimited access to all courses across C, C++, Python, Java, Go, Rust, JavaScript/TypeScript, Full Stack, Systems Engineering, Data Structures & Algorithms, DevOps, and more.
-
-## 🏗️ Architecture
+## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        Clients Layer                                │
-├─────────────────────────────────────────────────────────────────────┤
-│  React Web SPA (Vite + Tailwind)    │  React Native Mobile (Expo)  │
-└──────────────────┬────────────────────┴────────────────┬────────────┘
-                   │ HTTPS/WSS                          │ HTTPS/WSS
-                   ▼                                     ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                  API Gateway / Reverse Proxy (Nginx)               │
-└────────────────────────────────────┬────────────────────────────────┘
-                                     │
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                    Application Server (Django 5.x)                 │
-├─────────────────────────────────────────────────────────────────────┤
-│  • JWT Auth (SimpleJWT)           • OTT Paywall Permission Guard   │
-│  • CloudFront Signed URL Signer   • Stripe Webhook Processor       │
-└────────────┬────────────────────┬────────────────────┬─────────────┘
-             │                    │                    │
-      ┌──────▼──────┐     ┌──────▼──────┐     ┌──────▼──────┐
-      │ PostgreSQL 16│     │ Redis 7 +  │     │ AWS S3 +    │
-      │  (Primary)   │     │ Celery 5    │     │ CloudFront  │
-      └─────────────┘     └─────────────┘     └─────────────┘
+                         ┌──────────────────────────────┐
+                         │  course.madhutechskills.com  │
+                         │  Web SPA (Cloudflare Worker) │
+                         └──────────────┬───────────────┘
+                                        │ HTTPS (JWT Bearer)
+                                        ▼
+┌───────────────────────────┐   ┌───────────────────────────────┐
+│  Private Owner Analytics  │   │    api.madhutechskills.com    │
+│  admin/frontend (React)   │   │   Nginx → Gunicorn (Django 5) │
+│  SSH Tunnel :8081 only    │   └───────┬───────────┬───────────┘
+└──────────────┬────────────┘           │           │
+               │                        ▼           ▼
+               │                ┌──────────────┐  ┌──────────────┐
+               └───────────────►│ PostgreSQL 16│  │   Redis 7 +  │
+                                └──────────────┘  │   Celery 5   │
+                                                  └──────────────┘
+
+External Services:
+• Video Streaming & Storage: Bunny.net (token-signed HLS URLs)
+• Email / OTP Delivery:      Resend SMTP (plain-text 6-digit OTP)
+• Authentication:            SimpleJWT (HS256) + Firebase Auth (Google)
+• Billing:                   Stripe Subscriptions & Webhooks
+• DNS & Edge TLS:            Cloudflare (domain registered on Hostinger)
 ```
 
-## 🚀 Quick Start
+## Project Structure
+
+```text
+MTS-Courses/
+├── backend/                  # Django 5 + DRF REST API
+│   ├── config/               # Settings (base, development, production), URLs, Celery
+│   ├── users/                # Custom user model, JWT, OTP, Firebase Auth
+│   ├── subscriptions/        # Plans, checkout, webhooks, access guards
+│   ├── courses/              # Courses, modules, lessons, quizzes, progress, certificates
+│   ├── media_streaming/      # Bunny.net token-signed HLS delivery & stream limits
+│   ├── core/                 # Health/readiness checks & shared exception handling
+│   ├── Dockerfile            # Production multi-stage image (build from repo root)
+│   └── entrypoint.sh         # DB wait, optional migrations & collectstatic
+├── web/                      # Student Web App (React 19, Vite, TS, Tailwind CSS v4)
+│   ├── public/_headers       # Cloudflare security & caching headers
+│   ├── Dockerfile            # Production Nginx image (build from repo root)
+│   └── nginx.conf
+├── admin/                    # Isolated private owner-only analytics system
+│   ├── backend/              # Django app (admin_analytics) — 2FA + Excel (.xlsx) export
+│   └── frontend/             # React 19 + Bootstrap 5 + Chart.js dashboard
+├── mobile/                   # React Native app (Expo)
+├── nginx/
+│   ├── nginx.api-only.conf   # EC2 proxy when web/ is hosted on Cloudflare
+│   └── nginx.conf            # EC2 proxy when web/ runs in Docker (--profile bundled-web)
+├── docker-compose.prod.yml   # AWS EC2 production stack
+├── docker-compose.yml        # Local Docker stack
+├── .env.aws.example          # Production env template (copy to .env.aws)
+└── package.json              # Root npm workspace (web, mobile)
+```
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Backend** | Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery 5, Gunicorn |
+| **Auth** | SimpleJWT (HS256, rotating refresh tokens), Firebase Auth (Google + Email/Password), Resend SMTP Email OTP |
+| **Billing** | Stripe Checkout, Billing Portal & Webhooks (INR plans: ₹99/mo, ₹999/yr) |
+| **Video & Storage** | Bunny.net Storage & CDN (directory token-signed HLS), `video.js` |
+| **Web Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Framer Motion, TanStack Query, Zustand |
+| **Admin Analytics** | Isolated React 19 + Bootstrap 5.3 + Chart.js frontend; email-OTP 2FA backend + `openpyxl` Excel export |
+| **Mobile** | React Native, Expo |
+| **Deployment** | Cloudflare Workers Static Assets / Pages (frontend), AWS EC2 + Docker Compose + Nginx (backend) |
+
+## Key Features
+
+- **Unified Workspace Shell**: Logged-out visitors see the public marketing navbar and footer; signed-in learners stay inside a persistent sidebar workspace (`Overview`, `My Courses`, `Continue Learning`, `Quiz History`, `Certificates`, `Progress`, `Browse Catalog`, `Pricing`, `Profile`, `Billing & Invoices`, `Settings`).
+- **Subscription Access Control**: Server-side paywall enforcement with free preview lessons and token-signed HLS playback URLs.
+- **Authentication & Verification**:
+  - Live frontend & backend password validation
+  - 6-digit plain-text Email OTP for signup verification, OTP login (strictly validates existing accounts), and password reset
+  - Firebase Google Sign-In
+- **Learning & Credentials**: Watch-time and progress tracking, module quizzes, and downloadable/verifiable PDF certificates with unique IDs.
+- **Private Owner Analytics (`admin/`)**: Strictly restricted to a single owner email configured via `PRIVATE_ANALYTICS_ADMIN_EMAIL`, protected by email-OTP 2FA and excluded from public OpenAPI schemas and the public Nginx port.
+
+## Local Development
 
 ### Prerequisites
 
-- Docker & Docker Compose
-- Node.js 20+ (for frontend development)
-- Python 3.12+ (for backend development)
-- Stripe account (for payments)
-- AWS account (for media storage & streaming)
+- Python 3.12+
+- Node.js 22+
+- Docker & Docker Compose *(optional for local PostgreSQL/Redis — dev defaults to SQLite + local memory cache)*
 
-### Development Setup
-
-1. **Clone and configure**
-   ```bash
-   cd MTS-Courses
-   cp backend/.env.example backend/.env
-   # Edit backend/.env with your credentials
-   ```
-
-2. **Start infrastructure**
-   ```bash
-   docker-compose up -d postgres redis
-   ```
-
-3. **Backend setup**
-   ```bash
-   cd backend
-   python -m venv venv
-   source venv/bin/activate
-   pip install -r requirements-dev.txt
-   python manage.py migrate
-   python manage.py createsuperuser
-   python manage.py runserver
-   ```
-
-4. **Frontend setup** (in separate terminal)
-   ```bash
-   cd web
-   npm install
-   npm run dev
-   ```
-
-5. **Mobile setup** (in separate terminal)
-   ```bash
-   cd mobile
-   npm install
-   npm run start
-   ```
-
-### Using Docker Compose (Full Stack)
+### 1. Backend (`http://localhost:8000`)
 
 ```bash
-# Start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f backend
-
-# Run migrations
-docker-compose exec backend python manage.py migrate
-
-# Create superuser
-docker-compose exec backend python manage.py createsuperuser
-```
-
-## 📁 Project Structure
-
-```
-MTS-Courses/
-├── .github/workflows/     # CI/CD pipelines
-├── backend/               # Django REST API
-│   ├── config/           # Django settings & config
-│   ├── users/            # Custom user model & auth
-│   ├── subscriptions/    # Stripe subscription engine
-│   ├── courses/          # Course, module, lesson models
-│   ├── media_streaming/  # CloudFront signed URLs
-│   └── core/             # Shared utilities
-├── web/                  # React Web SPA (Vite + Tailwind)
-├── mobile/               # React Native App (Expo)
-├── docker-compose.yml    # Local development stack
-└── README.md
-```
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Backend** | Django 5.x, DRF, PostgreSQL 16, Redis 7, Celery 5 |
-| **Auth** | SimpleJWT (RS256), OAuth2 (Google, GitHub) |
-| **Payments** | Stripe Billing & Checkout |
-| **Media** | AWS S3, MediaConvert, CloudFront (Signed URLs) |
-| **Web Frontend** | React 18, Vite, Tailwind CSS, shadcn/ui, video.js |
-| **Mobile** | React Native, Expo, expo-av, expo-secure-store |
-| **CI/CD** | GitHub Actions, Docker, Trivy |
-| **Monitoring** | Sentry, CloudWatch |
-
-## 🔐 Key Features
-
-### OTT Subscription Model
-- **Zero per-course purchases** - One subscription, unlimited access
-- **Strict server-side paywall** - Video URLs never exposed publicly
-- **CloudFront signed URLs** - 120-minute expiration, tied to user session
-- **Concurrent stream limits** - Max 2 simultaneous streams per user
-
-### Content Protection
-- Private S3 bucket with Origin Access Control (OAC)
-- Dynamic watermarking (user email/ID on video)
-- HLS adaptive bitrate streaming (1080p/720p/480p/360p)
-- Token rotation with HttpOnly cookies (web) / KeyStore (mobile)
-
-### Learning Experience
-- Cross-platform progress sync (web ↔ mobile)
-- Interactive quizzes with code evaluation
-- Auto-generated verified certificates
-- Offline viewing architecture (planned)
-
-## 📚 API Documentation
-
-Once running, visit:
-- **Swagger UI**: http://localhost:8000/api/docs/
-- **ReDoc**: http://localhost:8000/api/redoc/
-- **OpenAPI Schema**: http://localhost:8000/api/schema/
-
-## 🧪 Testing
-
-```bash
-# Backend tests
+cp backend/.env.example backend/.env
 cd backend
-pytest --cov=. --cov-report=html
-
-# Frontend tests
-cd web
-npm run test
-
-# Mobile tests
-cd mobile
-npm run test
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver 0.0.0.0:8000
 ```
 
-## 🚢 Deployment
+### 2. Web Frontend (`http://localhost:3000`)
 
-### Production Checklist
-- [ ] Set `DEBUG=False` in production settings
-- [ ] Configure `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`
-- [ ] Use strong `SECRET_KEY` (generate with `django-secret-key-generator`)
-- [ ] Set up PostgreSQL with connection pooling (PgBouncer)
-- [ ] Configure Redis with persistence (AOF)
-- [ ] Set up CloudFront with custom domain & SSL
-- [ ] Configure Stripe webhook endpoint
-- [ ] Enable Sentry for error tracking
-- [ ] Set up automated backups
-
-### Docker Production Build
 ```bash
-docker build -t codestream-backend:prod -f backend/Dockerfile.prod backend/
-docker build -t codestream-web:prod -f web/Dockerfile web/
+cp web/.env.example web/.env
+cd web
+npm install
+npm run dev
 ```
 
-## 📋 Roadmap
+### 3. Admin Analytics Dashboard (`http://localhost:3001`) *(optional)*
 
-| Phase | Timeline | Focus |
-|-------|----------|-------|
-| **Phase 1** | Months 1-2 | MVP: Backend, Auth, Subscriptions, Web App |
-| **Phase 2** | Months 3-4 | Mobile App (iOS & Android) |
-| **Phase 3** | Months 5-6 | Quizzes, Certificates, Search |
-| **Phase 4** | Months 7+ | Enterprise, Localization, Analytics |
+```bash
+cd admin/frontend
+npm install
+npm run dev
+```
 
-## 📄 License
+> **Local Wi-Fi / LAN access**: Both Vite dev servers bind with `host: true` and proxy `/api` (and `/media` for `web/`) to `http://127.0.0.1:8000`. In development, Django automatically adds detected local LAN IPv4 addresses to `CSRF_TRUSTED_ORIGINS`.
 
-Proprietary - All rights reserved.
+### Local API Documentation
 
-## 🤝 Contributing
+- **Swagger UI**: `http://localhost:8000/api/docs/`
+- **ReDoc**: `http://localhost:8000/api/redoc/`
+- **OpenAPI Schema**: `http://localhost:8000/api/schema/`
+- **Health Check**: `http://localhost:8000/health/`
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and linting
-5. Submit a pull request
+## Testing & Verification
 
----
+```bash
+# Backend + private admin analytics tests
+cd backend && ./venv/bin/python -m pytest -q
 
-Built with ❤️ for developers who want to learn.
+# Web frontend tests, typecheck, and build
+cd web && npm run test:run && npm run typecheck && npm run build
+
+# Admin frontend build
+cd admin/frontend && npm run build
+```
+
+## Production Deployment (Cloudflare + AWS EC2 Docker)
+
+### Backend on AWS EC2 (`api.madhutechskills.com`)
+
+1. Provision an **Ubuntu 24.04 EC2** instance with an Elastic IP and Security Group rules for `22` (your IP), `80` (`0.0.0.0/0`), and `443` (if terminating TLS on EC2/ALB).
+2. Clone the repo and create `.env.aws` (never commit `.env.aws`):
+   ```bash
+   cp .env.aws.example .env.aws
+   nano .env.aws
+   ```
+   - Ensure `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` match the credentials in `DATABASE_URL` (use alphanumeric passwords to avoid URL-encoding issues).
+   - Include `127.0.0.1,localhost` alongside your API domain in `ALLOWED_HOSTS` so container health checks succeed.
+   - Set `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, and `FRONTEND_URL` to your exact frontend origin (e.g. `https://course.madhutechskills.com`).
+   - Configure Resend SMTP (`EMAIL_HOST_USER=resend`, `EMAIL_HOST_PASSWORD=re_...`), Bunny.net keys, `FIREBASE_PROJECT_ID`, and `PRIVATE_ANALYTICS_ADMIN_EMAIL`.
+   - If Cloudflare SSL/TLS is set to **Flexible** (Nginx on `:80`), set `SECURE_SSL_REDIRECT=false` while keeping `SESSION_COOKIE_SECURE=true` and `CSRF_COOKIE_SECURE=true`.
+3. Build and start:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.aws up -d --build
+   docker compose -f docker-compose.prod.yml --env-file .env.aws exec backend python manage.py createsuperuser
+   docker compose -f docker-compose.prod.yml --env-file .env.aws ps
+   ```
+   *(To also run the `web` container on EC2 instead of Cloudflare, set `NGINX_CONF=./nginx/nginx.conf` and add `--profile bundled-web`.)*
+4. Access the **private owner analytics dashboard** via SSH tunnel (`:8081` is bound to `127.0.0.1` only):
+   ```bash
+   ssh -L 8081:127.0.0.1:8081 ubuntu@<EC2_ELASTIC_IP>
+   # Open http://localhost:8081
+   ```
+
+### Frontend on Cloudflare (`course.madhutechskills.com`)
+
+1. Connect the GitHub repository in **Cloudflare → Workers & Pages** (Workers Static Assets SPA mode automatically serves `index.html` for client routes; `web/public/_headers` handles security and caching headers).
+2. Configure **Build variables and secrets** *(not runtime variables — Vite bakes `VITE_*` at build time)*:
+   - `NODE_VERSION=22`
+   - `VITE_API_URL=https://api.madhutechskills.com/api/v1`
+   - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN` (`<project>.firebaseapp.com`), `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`
+   - `VITE_STRIPE_PUBLISHABLE_KEY`
+3. Attach your custom subdomain under **Settings → Domains & Routes**, and add the exact frontend subdomain to **Firebase Console → Authentication → Settings → Authorized domains** (and Bunny.net allowed referers if enabled).
+
+### Building Individual Images Manually
+
+Both `backend/Dockerfile` and `web/Dockerfile` must be built from the **repository root**:
+
+```bash
+docker build -f backend/Dockerfile -t madhutechskill-backend .
+docker build -f web/Dockerfile -t madhutechskill-web .
+docker build -t madhutechskill-admin ./admin/frontend
+```
+
+## License
+
+Proprietary — All rights reserved.

@@ -64,7 +64,7 @@ export function ProfilePage() {
                   <Badge variant="outline">Viewer</Badge>
                 )}
               </div>
-              <p className="text-text-secondary mb-2">{user?.email}</p>
+              <p className="text-text-secondary mb-2 break-all">{user?.email}</p>
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-sm text-text-muted">
                 <span className="flex items-center gap-1"><Calendar className="h-4 w-4" /> Joined {user?.created_at ? formatDate(user.created_at) : 'recently'}</span>
                 {user?.phone && (
@@ -72,7 +72,7 @@ export function ProfilePage() {
                 )}
               </div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap justify-center lg:justify-start gap-3">
               <Button asChild variant="primary">
                 <Link to="/settings">Settings & Security</Link>
               </Button>
@@ -81,7 +81,7 @@ export function ProfilePage() {
         </Card>
 
         {/* Stats Overview */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
           <StatCard label="Courses Enrolled" value={enrollments.length} icon={BookOpen} color="text-primary-600" />
           <StatCard label="Completed" value={completedCourses.length} icon={CheckCircle} color="text-success-500" />
           <StatCard label="Certificates" value={certificates.length} icon={Trophy} color="text-warning-500" />
@@ -90,7 +90,7 @@ export function ProfilePage() {
 
         {/* Tabs */}
         <Tabs defaultValue="overview" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="w-full sm:grid sm:grid-cols-3">
             <TabsTrigger value="overview">Recent Activity</TabsTrigger>
             <TabsTrigger value="courses">My Courses</TabsTrigger>
             <TabsTrigger value="certificates">Certificates</TabsTrigger>

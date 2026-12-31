@@ -6,9 +6,9 @@ interface BrandLogoProps {
 }
 
 const sizeClasses = {
-  sm: 'h-8 sm:h-9',
-  md: 'h-9 sm:h-10',
-  lg: 'h-12 sm:h-14',
+  sm: 'h-7 sm:h-9',
+  md: 'h-8 sm:h-10',
+  lg: 'h-11 sm:h-14',
 }
 
 export function BrandLogo({ size = 'md', className }: BrandLogoProps) {
@@ -16,7 +16,9 @@ export function BrandLogo({ size = 'md', className }: BrandLogoProps) {
     <img
       src="/logo.png"
       alt="MadhuTechSkill"
-      className={cn('w-auto object-contain select-none shrink-0', sizeClasses[size], className)}
+      width={1600}
+      height={465}
+      className={cn('w-auto max-w-full object-contain select-none shrink-0', sizeClasses[size], className)}
       draggable={false}
     />
   )

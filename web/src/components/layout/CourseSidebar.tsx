@@ -97,7 +97,7 @@ export function CourseSidebar({
       >
         <div className="relative z-10 flex flex-col h-full min-h-0 min-w-0">
           {/* Header — matches h-16 player top bar */}
-          <div className="flex items-center justify-between gap-2 px-4 h-16 border-b border-border-primary bg-white shrink-0 min-w-0">
+          <div className="flex items-center justify-between gap-2 px-4 min-h-16 pt-[env(safe-area-inset-top)] border-b border-border-primary bg-bg-card shrink-0 min-w-0">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 leading-tight">
                 Course Curriculum
@@ -110,7 +110,7 @@ export function CourseSidebar({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="shrink-0 h-8 w-8"
+              className="shrink-0 h-10 w-10"
               aria-label="Close curriculum sidebar"
             >
               <X className="h-4 w-4" />

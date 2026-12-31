@@ -66,7 +66,7 @@ export function ProgressPage() {
         </div>
 
         {/* Overview Stats */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard label="Enrolled Courses" value={totalCourses} icon={BookOpen} color="text-primary-600" />
           <StatCard label="Completed Courses" value={completedCourses} icon={CheckCircle} color="text-success-500" />
           <StatCard label="Lessons Done" value={`${completedLessons}/${totalLessons}`} icon={Activity} color="text-warning-500" />
@@ -74,7 +74,7 @@ export function ProgressPage() {
         </div>
 
         <Tabs defaultValue="courses" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 max-w-md">
+          <TabsList className="w-full sm:grid sm:grid-cols-3 sm:max-w-md">
             <TabsTrigger value="courses">By Course</TabsTrigger>
             <TabsTrigger value="lessons">Lesson History</TabsTrigger>
             <TabsTrigger value="achievements">Milestones</TabsTrigger>

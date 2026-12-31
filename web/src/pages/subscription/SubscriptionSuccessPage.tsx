@@ -76,8 +76,8 @@ export function SubscriptionSuccessPage() {
   if (loading) {
     return (
       <AppShell>
-        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70vh]' : 'min-h-screen')}>
-          <Card className="text-center p-12 max-w-md w-full mx-4">
+        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70dvh]' : 'min-h-[100dvh] px-4')}>
+          <Card className="text-center p-6 sm:p-12 max-w-md w-full">
             <div className="mb-5">
               <TextLoader text="Verifying subscription" variant="ocean" />
             </div>
@@ -91,8 +91,8 @@ export function SubscriptionSuccessPage() {
   if (error) {
     return (
       <AppShell>
-        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70vh]' : 'min-h-screen')}>
-          <Card className="text-center p-12 max-w-md w-full mx-4">
+        <div className={cn('flex items-center justify-center', isAuthenticated ? 'min-h-[70dvh]' : 'min-h-[100dvh] px-4')}>
+          <Card className="text-center p-6 sm:p-12 max-w-md w-full">
             <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-error-500/20 flex items-center justify-center">
               <AlertCircle className="h-8 w-8 text-error-500" />
             </div>
@@ -114,10 +114,10 @@ export function SubscriptionSuccessPage() {
 
   return (
     <AppShell>
-      <div className={cn('flex items-center justify-center', isAuthenticated ? 'py-6' : 'min-h-screen py-16')}>
-        <div className="w-full max-w-2xl mx-4 space-y-6">
+      <div className={cn('flex items-center justify-center', isAuthenticated ? 'py-6' : 'min-h-[100dvh] py-16 px-4')}>
+        <div className="w-full max-w-2xl space-y-6">
           {/* Success Card */}
-          <Card className="text-center p-8">
+          <Card className="text-center p-5 sm:p-8">
             <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-success-500/20 flex items-center justify-center animate-pulse">
               <CheckCircle className="h-10 w-10 text-success-500" />
             </div>
@@ -223,7 +223,7 @@ export function SubscriptionSuccessPage() {
                 <CreditCard className="h-6 w-6" />
                 Subscription Details
               </h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-sm">
                 <DetailItem label="Plan" value={subscription.plan?.name} />
                 <DetailItem label="Status" value={
                   <Badge variant={subscription.status === 'active' ? 'success' : 'warning'}>
@@ -235,7 +235,7 @@ export function SubscriptionSuccessPage() {
                 <DetailItem label="Auto-Renew" value={subscription.cancel_at_period_end ? 'No' : 'Yes'} />
                 <DetailItem label="Payment Method" value="Managed in Billing Portal" />
               </div>
-              <div className="mt-4 flex gap-3">
+              <div className="mt-4 flex flex-col sm:flex-row flex-wrap gap-3">
                 <Button variant="outline" asChild>
                   <Link to="/settings/billing">Manage Subscription</Link>
                 </Button>

@@ -496,7 +496,7 @@ export function RegisterPage() {
               </div>
 
               {otpSent && !isEmailVerified && (
-                <div className="mt-3 p-4 rounded-xl bg-bg-tertiary/80 border border-border-primary space-y-3">
+                <div className="mt-3 p-3 sm:p-4 rounded-xl bg-bg-tertiary/80 border border-border-primary space-y-3">
                   <p className="text-xs text-text-secondary text-center">
                     Enter the 6-digit code sent to{' '}
                     <strong className="text-text-primary break-all">{formData.email.trim().toLowerCase()}</strong>

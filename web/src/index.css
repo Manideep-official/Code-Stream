@@ -98,6 +98,8 @@
 html {
   font-family: var(--font-sans);
   scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -106,7 +108,8 @@ body {
   font-family: var(--font-sans);
   background-color: var(--color-bg-primary);
   color: var(--color-text-primary);
-  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   transition: background-color 280ms var(--ease-editorial), color 280ms var(--ease-editorial);
 }
 
@@ -258,8 +261,33 @@ pre,
 }
 
 .video-js:hover .vjs-big-play-button {
-  transform: scale(1.06);
   background-color: #07877e !important;
+  transform: scale(1.06);
+}
+
+@media (max-width: 640px) {
+  .video-js .vjs-control-bar {
+    height: 2.5rem !important;
+    padding: 0 0.2rem;
+  }
+
+  .video-js .vjs-volume-panel,
+  .video-js .vjs-picture-in-picture-control {
+    display: none !important;
+  }
+
+  .video-js .vjs-control-bar > .vjs-time-control {
+    font-size: 0.68rem !important;
+    padding: 0 0.15rem !important;
+  }
+
+  .video-js .vjs-big-play-button {
+    width: 52px !important;
+    height: 52px !important;
+    line-height: 48px !important;
+    margin-left: -26px !important;
+    margin-top: -26px !important;
+  }
 }
 
 /* Code Block */
