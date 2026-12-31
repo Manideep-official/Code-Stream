@@ -134,7 +134,7 @@ export function ResetPasswordPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkills Home">
           <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Reset your password</h1>

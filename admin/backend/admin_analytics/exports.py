@@ -18,7 +18,7 @@ from .services import get_private_analytics_overview
 
 User = get_user_model()
 
-# Clean MadhuTechSkill Excel styling
+# Clean MadhuTechSkills Excel styling
 _HEADER_FILL = PatternFill(start_color='0068B7', end_color='0068B7', fill_type='solid')
 _HEADER_FONT = Font(name='Calibri', size=11, bold=True, color='FFFFFF')
 _TITLE_FONT = Font(name='Calibri', size=15, bold=True, color='0F172A')
@@ -92,7 +92,7 @@ def build_analytics_excel(status_filter: str = 'all', search: str = '') -> tuple
     ws_sum.views.sheetView[0].showGridLines = True
 
     ws_sum.merge_cells('A1:C1')
-    ws_sum['A1'] = 'MadhuTechSkill · Private Admin Analytics Report'
+    ws_sum['A1'] = 'MadhuTechSkills · Private Admin Analytics Report'
     ws_sum['A1'].font = _TITLE_FONT
     ws_sum.merge_cells('A2:C2')
     ws_sum['A2'] = f"Generated on {timezone.localtime(now).strftime('%Y-%m-%d %H:%M %Z')} | Filter: {status_filter}"
@@ -300,5 +300,5 @@ def build_analytics_excel(status_filter: str = 'all', search: str = '') -> tuple
     buffer = BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    filename = f"madhutechskill-analytics-{timezone.localtime(now).strftime('%Y-%m-%d')}.xlsx"
+    filename = f"madhutechskills-analytics-{timezone.localtime(now).strftime('%Y-%m-%d')}.xlsx"
     return buffer, filename

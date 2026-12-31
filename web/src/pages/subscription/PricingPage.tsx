@@ -34,7 +34,7 @@ const features = [
 const faqs = [
   {
     q: 'Does one subscription really unlock all courses?',
-    a: 'Yes. One MadhuTechSkill membership unlocks every published course, module, quiz, lab file, and certificate—with zero individual course purchases.',
+    a: 'Yes. One MadhuTechSkills membership unlocks every published course, module, quiz, lab file, and certificate—with zero individual course purchases.',
   },
   {
     q: 'Can I cancel anytime?',
@@ -129,7 +129,7 @@ export function PricingPage() {
                 Simple, Transparent <span className="text-primary-600">Pricing</span>
               </h1>
               <p className="text-lg text-text-muted max-w-2xl mx-auto">
-                One subscription. Unlimited access to every programming course, interactive quiz, and certificate on MadhuTechSkill.
+                One subscription. Unlimited access to every programming course, interactive quiz, and certificate on MadhuTechSkills.
               </p>
             </div>
           </div>

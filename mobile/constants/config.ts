@@ -1,5 +1,5 @@
 export const APP_CONFIG = {
-  name: 'MadhuTechSkill',
+  name: 'MadhuTechSkills',
   tagline: 'Engineering Education Platform',
   bundleId: 'com.madhutechskills.app',
   scheme: 'madhutechskills',
@@ -25,6 +25,15 @@ export const APP_CONFIG = {
     theme: 'mts_theme_mode',
   },
 } as const
+
+export const API_ORIGIN = APP_CONFIG.apiBaseUrl.replace(/\/api\/v1$/, '')
+
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null
+  if (url.startsWith('http://') || url.startsWith('https://')) return url
+  if (url.startsWith('/')) return `${API_ORIGIN}${url}`
+  return `${API_ORIGIN}/${url}`
+}
 
 export const isMobileGoogleAuthReady = (): boolean =>
   Boolean(

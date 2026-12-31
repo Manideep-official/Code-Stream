@@ -307,14 +307,14 @@ export function LoginPage() {
 
         <div className="p-6 sm:p-8">
           <div className="text-center mb-7">
-            <Link to="/" className="inline-flex items-center justify-center mb-5" aria-label="MadhuTechSkill Home">
+            <Link to="/" className="inline-flex items-center justify-center mb-5" aria-label="MadhuTechSkills Home">
               <BrandLogo size="lg" />
             </Link>
             <h1 className="font-display text-2xl font-bold tracking-tight text-text-primary">
               Sign in to your account
             </h1>
             <p className="text-sm text-text-secondary mt-1.5">
-              Continue learning with MadhuTechSkill
+              Continue learning with MadhuTechSkills
             </p>
           </div>
 
@@ -577,7 +577,7 @@ export function LoginPage() {
 
         <div className="px-6 sm:px-8 py-4 bg-bg-secondary/60 border-t border-border-primary text-center">
           <p className="text-sm text-text-secondary">
-            New to MadhuTechSkill?{' '}
+            New to MadhuTechSkills?{' '}
             <Link to="/register" className="text-primary-600 hover:text-primary-500 font-semibold transition-colors">
               Create an account
             </Link>

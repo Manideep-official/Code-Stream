@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build from repository root so both backend/ and admin/backend/ are included:
-#   docker build -f backend/Dockerfile -t madhutechskill-backend .
+#   docker build -f backend/Dockerfile -t madhutechskills-backend .
 
 FROM python:3.12-slim AS builder
 

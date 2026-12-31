@@ -564,7 +564,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
 
         pdf_bytes = generate_certificate_pdf(
             certificate_id=certificate.certificate_id,
-            user_name=certificate.user.get_full_name() or 'MadhuTechSkill Learner',
+            user_name=certificate.user.get_full_name() or 'MadhuTechSkills Learner',
             course_title=certificate.course.title,
             issued_at=certificate.issued_at,
             final_score=certificate.final_score,
@@ -592,7 +592,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
                     'id': certificate.id,
                     'valid': True,
                     'certificate_id': certificate.certificate_id,
-                    'user_name': certificate.user.get_full_name() or 'MadhuTechSkill Learner',
+                    'user_name': certificate.user.get_full_name() or 'MadhuTechSkills Learner',
                     'course_title': certificate.course.title,
                     'course_slug': certificate.course.slug,
                     'issued_at': certificate.issued_at,

@@ -1,5 +1,5 @@
 """
-Secure 6-digit Email OTP service for MadhuTechSkill.
+Secure 6-digit Email OTP service for MadhuTechSkills.
 
 Supports three purposes:
 - verify_email: Confirm learner email ownership after signup
@@ -42,24 +42,24 @@ OTP_MAX_ATTEMPTS = 5
 
 _PURPOSE_LABELS = {
     'signup_verify': (
-        'Your MadhuTechSkill signup verification code',
+        'Your MadhuTechSkills signup verification code',
         'Verify your email to create your account',
-        'Enter this one-time code on the registration page to verify your email and finish creating your MadhuTechSkill account.',
+        'Enter this one-time code on the registration page to verify your email and finish creating your MadhuTechSkills account.',
     ),
     'verify_email': (
-        'Verify your MadhuTechSkill email',
+        'Verify your MadhuTechSkills email',
         'Verify your email address',
-        'Enter this verification code to confirm your MadhuTechSkill account email.',
+        'Enter this verification code to confirm your MadhuTechSkills account email.',
     ),
     'password_reset': (
-        'Your MadhuTechSkill password reset code',
+        'Your MadhuTechSkills password reset code',
         'Reset your password',
-        'Use this one-time code to continue resetting your MadhuTechSkill password.',
+        'Use this one-time code to continue resetting your MadhuTechSkills password.',
     ),
     'login_otp': (
-        'Your MadhuTechSkill sign-in code',
-        'Sign in to MadhuTechSkill',
-        'Enter this one-time code to sign in to your MadhuTechSkill account.',
+        'Your MadhuTechSkills sign-in code',
+        'Sign in to MadhuTechSkills',
+        'Enter this one-time code to sign in to your MadhuTechSkills account.',
     ),
 }
 
@@ -87,7 +87,7 @@ def generate_otp() -> str:
 
 def hash_otp(email: str, purpose: str, otp: str) -> str:
     """Compute keyed HMAC-SHA256 digest of an OTP scoped to email + purpose."""
-    secret = (getattr(settings, 'SECRET_KEY', '') or 'madhutechskill-otp').encode('utf-8')
+    secret = (getattr(settings, 'SECRET_KEY', '') or 'madhutechskills-otp').encode('utf-8')
     message = f"{_normalize_email(email)}:{purpose}:{str(otp).strip()}".encode('utf-8')
     return hmac.new(secret, message, hashlib.sha256).hexdigest()
 
@@ -176,7 +176,7 @@ def send_otp_email(email: str, purpose: str, otp: str, ttl_seconds: int) -> bool
         f"{otp}\n\n"
         f"This code expires in {minutes} minutes and can only be used once.\n"
         f"If you did not request this email, you can safely ignore it.\n\n"
-        f"— MadhuTechSkill"
+        f"— MadhuTechSkills"
     )
 
     record_email(

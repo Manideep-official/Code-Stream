@@ -44,7 +44,7 @@ export function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
           {/* Brand */}
           <div className="col-span-2 md:col-span-4 lg:col-span-1">
-            <Link to="/" className="inline-flex items-center mb-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" aria-label="MadhuTechSkill Home">
+            <Link to="/" className="inline-flex items-center mb-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" aria-label="MadhuTechSkills Home">
               <BrandLogo size="md" />
             </Link>
             <p className="text-text-muted text-sm mb-6 max-w-xs leading-relaxed">
@@ -139,7 +139,7 @@ export function Footer() {
         <div className="mt-12 pt-8 border-t border-border-primary">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-sm text-text-muted">
-              © {new Date().getFullYear()} MadhuTechSkill. All rights reserved.
+              © {new Date().getFullYear()} MadhuTechSkills. All rights reserved.
             </p>
             <div className="flex items-center gap-6">
               <Link to="/privacy" className="text-sm text-text-muted hover:text-text-primary transition-colors">

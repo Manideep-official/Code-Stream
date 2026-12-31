@@ -74,7 +74,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
     const url = `${window.location.origin}/verify/${cert.certificate_id}`
     if (navigator.share) {
       await navigator.share({
-        title: `MadhuTechSkill Certificate: ${cert.course_title}`,
+        title: `MadhuTechSkills Certificate: ${cert.course_title}`,
         text: `I earned a certificate in ${cert.course_title}!`,
         url,
       })
@@ -101,7 +101,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
                   <Trophy className="h-8 w-8 text-primary-600" />
                 </div>
                 <h1 className="font-display text-3xl font-bold text-text-primary mb-2">Verify Certificate</h1>
-                <p className="text-sm text-text-muted">Enter a MadhuTechSkill certificate ID to verify authenticity or download the official PDF.</p>
+                <p className="text-sm text-text-muted">Enter a MadhuTechSkills certificate ID to verify authenticity or download the official PDF.</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
@@ -129,7 +129,7 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
               <Card className="p-8 sm:p-10 print-certificate border-2 border-navy-900 text-center space-y-5 relative overflow-hidden">
                 <div className="absolute top-0 left-0 right-0 h-2 bg-primary-500" />
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-success-100 text-success-700 text-xs font-bold">
-                  <CheckCircle className="h-4 w-4" /> VERIFIED MADHUTECHSKILL CREDENTIAL
+                  <CheckCircle className="h-4 w-4" /> VERIFIED MADHUTECHSKILLS CREDENTIAL
                 </div>
                 <p className="text-sm text-text-muted uppercase tracking-widest font-semibold">Certificate of Completion</p>
                 <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary">

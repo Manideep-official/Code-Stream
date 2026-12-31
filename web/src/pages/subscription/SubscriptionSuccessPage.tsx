@@ -121,7 +121,7 @@ export function SubscriptionSuccessPage() {
             <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-success-500/20 flex items-center justify-center animate-pulse">
               <CheckCircle className="h-10 w-10 text-success-500" />
             </div>
-            <h1 className="text-3xl font-bold text-text-primary mb-2">Welcome to MadhuTechSkill!</h1>
+            <h1 className="text-3xl font-bold text-text-primary mb-2">Welcome to MadhuTechSkills!</h1>
             <p className="text-text-secondary mb-6">
               Your subscription is now active. You have instant access to all courses.
             </p>

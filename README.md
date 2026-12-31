@@ -1,4 +1,4 @@
-# MadhuTechSkill
+# MadhuTechSkills
 
 Subscription-based engineering education platform delivering structured programming courses, adaptive HLS video streaming, interactive quizzes, progress tracking, and verifiable PDF certificates.
 
@@ -187,9 +187,9 @@ cd admin/frontend && npm run build
 Both `backend/Dockerfile` and `web/Dockerfile` must be built from the **repository root**:
 
 ```bash
-docker build -f backend/Dockerfile -t madhutechskill-backend .
-docker build -f web/Dockerfile -t madhutechskill-web .
-docker build -t madhutechskill-admin ./admin/frontend
+docker build -f backend/Dockerfile -t madhutechskills-backend .
+docker build -f web/Dockerfile -t madhutechskills-web .
+docker build -t madhutechskills-admin ./admin/frontend
 ```
 
 ## License

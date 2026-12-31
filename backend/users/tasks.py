@@ -24,7 +24,7 @@ def send_password_reset_email(self, email):
 
         frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')
         reset_url = f"{frontend_url}/reset-password?token={token}"
-        subject = 'MadhuTechSkill - Password Reset Request'
+        subject = 'MadhuTechSkills - Password Reset Request'
         message = f'Click the link to reset your password: {reset_url}\nToken: {token}'
 
         record_email(
@@ -57,7 +57,7 @@ def send_email_verification(self, email):
 
         frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')
         verify_url = f"{frontend_url}/verify-email?token={token}"
-        subject = 'MadhuTechSkill - Verify Your Email'
+        subject = 'MadhuTechSkills - Verify Your Email'
         message = f'Click to verify your email: {verify_url}\nToken: {token}'
 
         record_email(

@@ -180,7 +180,7 @@ export function Header() {
           <Link
             to={isAuthenticated ? '/dashboard' : '/'}
             className="flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg"
-            aria-label="MadhuTechSkill Home"
+            aria-label="MadhuTechSkills Home"
           >
             <BrandLogo size="md" />
           </Link>

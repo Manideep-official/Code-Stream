@@ -149,7 +149,7 @@ export function VerifyEmailPage() {
           <CheckCircle className="h-8 w-8 text-success-500" />
         </div>
         <h1 className="text-2xl font-bold text-text-primary mb-2">Email Verified!</h1>
-        <p className="text-text-secondary mb-8">Your email has been successfully verified. Welcome to MadhuTechSkill!</p>
+        <p className="text-text-secondary mb-8">Your email has been successfully verified. Welcome to MadhuTechSkills!</p>
         <Button asChild size="lg">
           <Link to={isAuthenticated ? '/dashboard' : '/login'}>
             {isAuthenticated ? 'Continue to Dashboard' : 'Sign In'}
@@ -171,7 +171,7 @@ export function VerifyEmailPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="text-center mb-8">
-        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkill Home">
+        <Link to="/" className="inline-flex items-center justify-center mb-6" aria-label="MadhuTechSkills Home">
           <BrandLogo size="lg" />
         </Link>
         <h1 className="text-2xl font-bold text-text-primary">Verify your email</h1>

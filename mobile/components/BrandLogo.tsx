@@ -20,7 +20,7 @@ export function BrandLogo({ size = 'md', style }: BrandLogoProps) {
   return (
     <Image
       source={LOGO_SOURCE}
-      accessibilityLabel="MadhuTechSkill"
+      accessibilityLabel="MadhuTechSkills"
       resizeMode="contain"
       style={[{ height, width: Math.round(height * ASPECT_RATIO) }, style]}
     />

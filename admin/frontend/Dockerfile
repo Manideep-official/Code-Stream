@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Standalone admin analytics frontend (has its own package-lock.json):
-#   docker build -t madhutechskill-admin ./admin/frontend
+#   docker build -t madhutechskills-admin ./admin/frontend
 
 FROM node:22-alpine AS builder
 

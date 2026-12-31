@@ -25,6 +25,7 @@ import { AppBadge, AppButton, AppCard, EmptyState, ProgressBar } from '../../com
 import { useTheme } from '../../hooks/useTheme'
 import { api, normalizeList } from '../../services/api'
 import { useAuthStore, useUIStore } from '../../store'
+import { resolveMediaUrl } from '../../constants/config'
 import { formatDurationShort } from '../../constants/theme'
 import type { Course, CourseEnrollment, Module } from '../../types'
 
@@ -119,8 +120,8 @@ export default function CourseDetailScreen() {
         ) : (
           <>
             <View style={[styles.thumb, { backgroundColor: colors.bgTertiary }]}>
-              {course.thumbnail_url ? (
-                <Image source={{ uri: course.thumbnail_url }} style={styles.thumbImg} resizeMode="cover" />
+              {resolveMediaUrl(course.thumbnail_url) ? (
+                <Image source={{ uri: resolveMediaUrl(course.thumbnail_url)! }} style={styles.thumbImg} resizeMode="cover" />
               ) : (
                 <PlayCircle size={44} color={colors.textMuted} />
               )}

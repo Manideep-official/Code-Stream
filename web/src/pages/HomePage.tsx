@@ -152,7 +152,7 @@ export function HomePage() {
                 transition={{ duration: 0.45, ease: EDITORIAL_EASE }}
               >
                 <span className="inline-flex items-center gap-2 bg-teal-200/90 text-teal-800 border border-teal-300/60 rounded-full px-4 py-1.5 text-xs font-bold tracking-wider uppercase">
-                  <StatusPulse label="MadhuTechSkill · All-Access Membership" />
+                  <StatusPulse label="MadhuTechSkills · All-Access Membership" />
                 </span>
               </motion.div>
 
@@ -428,7 +428,7 @@ export function HomePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-14">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary-600 mb-2">
-              Why MadhuTechSkill
+              Why MadhuTechSkills
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-text-primary mb-3">
               Crafted for deliberate engineering practice

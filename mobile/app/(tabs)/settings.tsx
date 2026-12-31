@@ -227,7 +227,6 @@ export default function SettingsScreen() {
                     key={mode}
                     onPress={async () => {
                       await setThemeMode(mode)
-                      savePrefs({ theme: mode })
                     }}
                     style={[
                       styles.choicePill,

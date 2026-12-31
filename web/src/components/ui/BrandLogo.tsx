@@ -15,7 +15,7 @@ export function BrandLogo({ size = 'md', className }: BrandLogoProps) {
   return (
     <img
       src="/logo.png"
-      alt="MadhuTechSkill"
+      alt="MadhuTechSkills"
       width={1600}
       height={465}
       className={cn('w-auto max-w-full object-contain select-none shrink-0', sizeClasses[size], className)}

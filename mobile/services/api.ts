@@ -112,7 +112,9 @@ class MobileApiClient {
     if (data && typeof data === 'object') {
       const firstKey = Object.keys(data)[0]
       const val = data[firstKey]
-      if (Array.isArray(val) && typeof val[0] === 'string') return val[0]
+      if (Array.isArray(val) && typeof val[0] === 'string') {
+        return firstKey === 'non_field_errors' ? val[0] : `${firstKey}: ${val[0]}`
+      }
     }
     if (err?.message === 'Network Error') return 'Unable to connect to server. Check your internet connection.'
     return fallback
@@ -155,12 +157,12 @@ class MobileApiClient {
 
   async verifyOtp(
     email: string,
-    code: string,
+    otp: string,
     purpose: 'login_otp' | 'signup_verify' | 'password_reset' | 'verify_email'
   ) {
     const res = await this.client.post('/auth/otp/verify/', {
       email: email.trim().toLowerCase(),
-      code: code.trim(),
+      otp: otp.trim(),
       purpose,
     })
     const raw = res.data?.data ?? res.data

@@ -292,7 +292,7 @@ export function CourseDetailPage() {
                           All-Access Membership Required
                         </div>
                         <p className="text-xs text-text-secondary">
-                          Subscribe once to unlock this course plus every other language track on MadhuTechSkill.
+                          Subscribe once to unlock this course plus every other language track on MadhuTechSkills.
                         </p>
                       </div>
                       <Button className="w-full" size="lg" asChild>

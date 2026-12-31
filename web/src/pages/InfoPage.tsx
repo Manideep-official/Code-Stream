@@ -17,16 +17,16 @@ interface InfoPageProps {
 
 const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: string; body: string[] }> = {
   about: {
-    title: 'About MadhuTechSkill',
+    title: 'About MadhuTechSkills',
     subtitle: 'One subscription. Unlimited access to every programming course.',
     body: [
-      'MadhuTechSkill is an engineering education platform delivering structured courses across programming, automation testing, and systems architecture.',
+      'MadhuTechSkills is an engineering education platform delivering structured courses across programming, automation testing, and systems architecture.',
       'Instead of purchasing isolated courses one by one, learners activate one membership to unlock the entire library, interactive quizzes, code snippets, and verified certificates.',
     ],
   },
   docs: {
     title: 'Platform Documentation',
-    subtitle: 'How MadhuTechSkill courses, assessments, and memberships work.',
+    subtitle: 'How MadhuTechSkills courses, assessments, and memberships work.',
     body: [
       '1. Browse Courses: Guests and free accounts can explore the full catalog and watch free preview lessons in every track.',
       '2. All-Access Subscription: Upgrading on the Pricing page immediately unlocks every module, code snippet, downloadable resource, and quiz across all languages.',
@@ -43,7 +43,7 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     ],
   },
   contact: {
-    title: 'Contact MadhuTechSkill',
+    title: 'Contact MadhuTechSkills',
     subtitle: 'Questions, enterprise partnerships, or curriculum suggestions.',
     body: [
       'Reach our engineering & support team anytime at support@madhutechskills.com.',
@@ -54,7 +54,7 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     title: 'Privacy Policy',
     subtitle: 'How we protect your account data and learning records.',
     body: [
-      'MadhuTechSkill collects only the account details, learning progress, and billing identifiers necessary to deliver your courses and issue certificates.',
+      'MadhuTechSkills collects only the account details, learning progress, and billing identifiers necessary to deliver your courses and issue certificates.',
       'Authentication uses short-lived JWT Bearer tokens and secure password hashing. We never sell learner data to third parties.',
     ],
   },
@@ -70,12 +70,12 @@ const pageContent: Record<InfoPageProps['page'], { title: string; subtitle: stri
     title: 'Cookie & Token Policy',
     subtitle: 'Essential session storage used for authentication and preferences.',
     body: [
-      'MadhuTechSkill stores minimal browser storage keys required to maintain authenticated sessions and user theme/playback preferences.',
+      'MadhuTechSkills stores minimal browser storage keys required to maintain authenticated sessions and user theme/playback preferences.',
     ],
   },
   status: {
     title: 'System Status',
-    subtitle: 'Live health diagnostics for the MadhuTechSkill API and services.',
+    subtitle: 'Live health diagnostics for the MadhuTechSkills API and services.',
     body: [],
   },
 }
@@ -114,7 +114,7 @@ export function InfoPage({ page }: InfoPageProps) {
               <div className="flex items-center gap-3">
                 <Activity className="h-6 w-6 text-primary-600" />
                 <div>
-                  <h2 className="font-bold text-navy-900">MadhuTechSkill REST API</h2>
+                  <h2 className="font-bold text-navy-900">MadhuTechSkills REST API</h2>
                   <p className="text-xs text-text-muted">Version {healthData?.version || '1.0.0'}</p>
                 </div>
               </div>

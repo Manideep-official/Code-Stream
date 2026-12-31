@@ -67,7 +67,7 @@ export const adminApi = {
     }
     const disposition = res.headers.get('Content-Disposition') || ''
     const match = disposition.match(/filename="?([^"]+)"?/i)
-    const filename = match?.[1] || `madhutechskill-analytics-${status}.xlsx`
+    const filename = match?.[1] || `madhutechskills-analytics-${status}.xlsx`
 
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)

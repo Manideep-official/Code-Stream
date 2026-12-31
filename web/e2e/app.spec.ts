@@ -6,13 +6,13 @@ test.describe('Home Page', () => {
   })
 
   test('should load home page successfully', async ({ page }) => {
-    await expect(page).toHaveTitle(/MadhuTechSkill/)
+    await expect(page).toHaveTitle(/MadhuTechSkills/)
     await expect(page.locator('h1')).toContainText('One Subscription')
     await expect(page.locator('text=Unlimited Learning')).toBeVisible()
   })
 
   test('should have working navigation', async ({ page }) => {
-    await expect(page.getByRole('img', { name: 'MadhuTechSkill' }).first()).toBeVisible()
+    await expect(page.getByRole('img', { name: 'MadhuTechSkills' }).first()).toBeVisible()
     await expect(page.locator('text=Dashboard')).toBeVisible()
     await expect(page.locator('text=Catalog')).toBeVisible()
     await expect(page.locator('text=Certificates')).toBeVisible()

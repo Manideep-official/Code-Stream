@@ -18,6 +18,7 @@ import { BookOpen, CheckCircle, Clock, PlayCircle, Search, X } from 'lucide-reac
 import { AppBadge, AppCard, EmptyState } from '../../components/NativeUI'
 import { useTheme } from '../../hooks/useTheme'
 import { api, normalizeList } from '../../services/api'
+import { resolveMediaUrl } from '../../constants/config'
 import { formatDurationShort } from '../../constants/theme'
 import type { Course } from '../../types'
 
@@ -152,8 +153,8 @@ export default function CatalogScreen() {
           >
             <AppCard style={styles.card}>
               <View style={[styles.thumb, { backgroundColor: colors.bgTertiary }]}>
-                {item.thumbnail_url ? (
-                  <Image source={{ uri: item.thumbnail_url }} style={styles.thumbImg} resizeMode="cover" />
+                {resolveMediaUrl(item.thumbnail_url) ? (
+                  <Image source={{ uri: resolveMediaUrl(item.thumbnail_url)! }} style={styles.thumbImg} resizeMode="cover" />
                 ) : (
                   <PlayCircle size={32} color={colors.textMuted} />
                 )}

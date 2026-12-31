@@ -159,7 +159,7 @@ export function DashboardLayout({ children, className }: DashboardLayoutProps) {
       {/* Mobile / tablet compact bar + horizontal pill nav (no desktop top navbar) */}
       <div className="lg:hidden sticky top-0 z-30 bg-bg-card/95 backdrop-blur border-b border-border-primary pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between px-4 h-14 border-b border-border-primary/70">
-          <Link to="/dashboard" className="flex items-center shrink-0" aria-label="MadhuTechSkill Home">
+          <Link to="/dashboard" className="flex items-center shrink-0" aria-label="MadhuTechSkills Home">
             <BrandLogo size="sm" />
           </Link>
           <button
@@ -335,7 +335,7 @@ function DashboardSidebar({
     <div className="flex flex-col h-full">
       {/* Brand Header */}
       <div className="px-5 h-16 flex items-center border-b border-border-primary shrink-0">
-        <Link to="/dashboard" className="flex items-center shrink-0" aria-label="MadhuTechSkill Home">
+        <Link to="/dashboard" className="flex items-center shrink-0" aria-label="MadhuTechSkills Home">
           <BrandLogo size="md" />
         </Link>
       </div>

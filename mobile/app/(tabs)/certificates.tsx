@@ -46,8 +46,8 @@ export default function CertificatesScreen() {
     const url = `${APP_CONFIG.webUrl}/verify/${cert.certificate_id}`
     try {
       await Share.share({
-        title: `MadhuTechSkill Certificate: ${cert.course_title}`,
-        message: `Verified MadhuTechSkill credential for ${cert.course_title}: ${url}`,
+        title: `MadhuTechSkills Certificate: ${cert.course_title}`,
+        message: `Verified MadhuTechSkills credential for ${cert.course_title}: ${url}`,
         url,
       })
     } catch {}
@@ -97,7 +97,7 @@ export default function CertificatesScreen() {
             <Text style={{ color: colors.textMuted, fontSize: 13.5 }}>
               {isAuthenticated
                 ? `${certificates.length} earned credential${certificates.length === 1 ? '' : 's'}`
-                : 'Verify any MadhuTechSkill certificate ID'}
+                : 'Verify any MadhuTechSkills certificate ID'}
             </Text>
           </View>
           <AppButton

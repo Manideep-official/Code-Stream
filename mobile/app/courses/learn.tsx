@@ -10,6 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useVideoPlayer, VideoView } from 'expo-video'
+import * as ScreenCapture from 'expo-screen-capture'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -21,35 +22,68 @@ import { AppBadge, AppButton, AppCard } from '../../components/NativeUI'
 import { useTheme } from '../../hooks/useTheme'
 import { api, normalizeList } from '../../services/api'
 import { useAuthStore, useUIStore } from '../../store'
-import { APP_CONFIG } from '../../constants/config'
+import { resolveMediaUrl } from '../../constants/config'
 import { formatDurationShort } from '../../constants/theme'
 import type { Lesson, Module } from '../../types'
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
+
+const WATERMARK_POSITIONS = [
+  { top: '12%', left: '8%' },
+  { top: '18%', right: '8%' },
+  { top: '44%', left: '22%' },
+  { bottom: '22%', left: '10%' },
+  { bottom: '20%', right: '10%' },
+] as const
+
+function DynamicWatermark({ label }: { label: string }) {
+  const [posIdx, setPosIdx] = useState(0)
+  const [clock, setClock] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  )
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setPosIdx((i) => (i + 1) % WATERMARK_POSITIONS.length)
+      setClock(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+    }, 8000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <View pointerEvents="none" style={[styles.watermarkWrap, WATERMARK_POSITIONS[posIdx]]}>
+      <Text style={styles.watermarkText}>
+        {label} · {clock}
+      </Text>
+    </View>
+  )
+}
 
 function BunnyVideoPlayer({
   url,
   lessonId,
   speed,
   initialPosition,
+  watermarkLabel,
   onComplete,
+  onCaptureDetected,
 }: {
   url: string
   lessonId: number
   speed: number
   initialPosition: number
+  watermarkLabel: string
   onComplete: () => void
+  onCaptureDetected: () => void
 }) {
   const lastHeartbeatRef = useRef<number>(0)
   const finishedRef = useRef(false)
+  const didSeekRef = useRef(false)
 
   const player = useVideoPlayer(url, (instance) => {
     instance.loop = false
     instance.timeUpdateEventInterval = 5
     instance.playbackRate = speed
-    if (initialPosition > 5) {
-      instance.currentTime = initialPosition
-    }
   })
 
   useEffect(() => {
@@ -60,6 +94,15 @@ function BunnyVideoPlayer({
 
   useEffect(() => {
     finishedRef.current = false
+    didSeekRef.current = false
+    const statusSub = player.addListener('statusChange', ({ status }) => {
+      if (status === 'readyToPlay' && !didSeekRef.current && initialPosition > 5) {
+        didSeekRef.current = true
+        try {
+          player.currentTime = initialPosition
+        } catch {}
+      }
+    })
     const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
       const now = Date.now()
       if (player.playing && now - lastHeartbeatRef.current > 15000) {
@@ -80,20 +123,31 @@ function BunnyVideoPlayer({
         onComplete()
       }
     })
+    const captureSub = ScreenCapture.addScreenshotListener(() => {
+      try {
+        player.pause()
+      } catch {}
+      onCaptureDetected()
+    })
     return () => {
+      statusSub.remove()
       timeSub.remove()
       endSub.remove()
+      captureSub.remove()
     }
-  }, [lessonId, onComplete, player])
+  }, [initialPosition, lessonId, onCaptureDetected, onComplete, player])
 
   return (
-    <VideoView
-      player={player}
-      style={styles.video}
-      contentFit="contain"
-      nativeControls
-      allowsPictureInPicture
-    />
+    <View style={styles.video}>
+      <VideoView
+        player={player}
+        style={styles.video}
+        contentFit="contain"
+        nativeControls
+        allowsPictureInPicture={false}
+      />
+      <DynamicWatermark label={watermarkLabel} />
+    </View>
   )
 }
 
@@ -102,8 +156,19 @@ export default function CoursePlayerScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { colors } = useTheme()
-  const { hasActiveSubscription } = useAuthStore()
+  const { user, hasActiveSubscription } = useAuthStore()
   const showToast = useUIStore((s) => s.showToast)
+  const watermarkLabel = user ? `${user.email} · #${user.id}` : 'MadhuTechSkills'
+
+  // Block screenshots & screen recording on Android (FLAG_SECURE) and blur app switcher on iOS
+  useEffect(() => {
+    ScreenCapture.preventScreenCaptureAsync('mts-video-player').catch(() => {})
+    ScreenCapture.enableAppSwitcherProtectionAsync(18).catch(() => {})
+    return () => {
+      ScreenCapture.allowScreenCaptureAsync('mts-video-player').catch(() => {})
+      ScreenCapture.disableAppSwitcherProtectionAsync().catch(() => {})
+    }
+  }, [])
 
   const [modules, setModules] = useState<Module[]>([])
   const [currentLesson, setCurrentLesson] = useState<Lesson | null>(null)
@@ -163,11 +228,7 @@ export default function CoursePlayerScreen() {
           res?.stream_url ||
           res?.signed_url ||
           null
-        const url = rawUrl
-          ? rawUrl.startsWith('/')
-            ? `${APP_CONFIG.apiBaseUrl.replace(/\/api\/v1$/, '')}${rawUrl}`
-            : rawUrl
-          : null
+        const url = resolveMediaUrl(rawUrl)
         if (url) {
           setStreamUrl(url)
         } else {
@@ -242,7 +303,11 @@ export default function CoursePlayerScreen() {
             lessonId={currentLesson.id}
             speed={speed}
             initialPosition={currentLesson.progress?.last_position_seconds || 0}
+            watermarkLabel={watermarkLabel}
             onComplete={handleComplete}
+            onCaptureDetected={() =>
+              showToast('Screenshots and screen recording are disabled during lesson playback.', 'error')
+            }
           />
         ) : (
           <ActivityIndicator color={colors.primary} size="large" />
@@ -398,6 +463,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   video: { width: '100%', height: '100%' },
+  watermarkWrap: {
+    position: 'absolute',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: 'rgba(10, 28, 46, 0.22)',
+  },
+  watermarkText: {
+    color: 'rgba(255, 255, 255, 0.36)',
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
   streamError: { padding: 20, alignItems: 'center' },
   controlsBar: {
     flexDirection: 'row',

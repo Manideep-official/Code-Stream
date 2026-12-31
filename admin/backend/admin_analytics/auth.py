@@ -141,14 +141,14 @@ def verify_admin_otp(email: str, candidate_otp: str) -> tuple[bool, str, int]:
 def send_admin_otp_email(email: str, otp: str, ttl_seconds: int) -> bool:
     normalized = normalize_email(email)
     minutes = max(1, ttl_seconds // 60)
-    subject = 'MadhuTechSkill Private Analytics 2FA Code'
+    subject = 'MadhuTechSkills Private Analytics 2FA Code'
     message = (
-        f"MadhuTechSkill Private Admin Analytics — 2FA Verification\n\n"
+        f"MadhuTechSkills Private Admin Analytics — 2FA Verification\n\n"
         f"Your one-time access code:\n\n"
         f"{otp}\n\n"
         f"This code expires in {minutes} minutes and can only be used once.\n"
         f"If you did not request access, ignore this email and review your security settings.\n\n"
-        f"— MadhuTechSkill"
+        f"— MadhuTechSkills"
     )
 
     record_email(

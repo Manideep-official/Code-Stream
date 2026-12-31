@@ -17,6 +17,7 @@ import { AppBadge, AppButton, AppCard, EmptyState, ProgressBar } from '../../com
 import { useTheme } from '../../hooks/useTheme'
 import { api, normalizeList } from '../../services/api'
 import { useAuthStore } from '../../store'
+import { resolveMediaUrl } from '../../constants/config'
 import { formatDurationShort } from '../../constants/theme'
 import type { Certificate, CourseEnrollment, LessonProgress } from '../../types'
 
@@ -164,8 +165,8 @@ export default function DashboardScreen() {
                   >
                     <AppCard style={{ padding: 10, gap: 8 }}>
                       <View style={[styles.thumb, { backgroundColor: colors.bgTertiary }]}>
-                        {p.lesson_poster_url ? (
-                          <Image source={{ uri: p.lesson_poster_url }} style={{ width: '100%', height: '100%' }} />
+                        {resolveMediaUrl(p.lesson_poster_url) ? (
+                          <Image source={{ uri: resolveMediaUrl(p.lesson_poster_url)! }} style={{ width: '100%', height: '100%' }} />
                         ) : (
                           <PlayCircle size={30} color={colors.textMuted} />
                         )}

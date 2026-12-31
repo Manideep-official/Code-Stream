@@ -39,7 +39,7 @@ def generate_certificate_pdf(
     else:
         date_str = str(issued_at)[:10]
 
-    display_name = (user_name or 'MadhuTechSkill Learner').strip()
+    display_name = (user_name or 'MadhuTechSkills Learner').strip()
     title = (course_title or 'Programming Course').strip()
     # Wrap long course title gently onto two lines if needed
     if len(title) > 52:
@@ -82,7 +82,7 @@ def generate_certificate_pdf(
         f'{teal} rg 68 {h - 97} 32 32 re f',
         f'1 1 1 RG 3 w 76 {h - 81} m 82 {h - 88} l 93 {h - 74} l S',
         # Brand name in header
-        f'BT /F2 22 Tf 1 1 1 rg 112 {h - 88} Td ({_pdf_escape("MadhuTechSkill")}) Tj ET',
+        f'BT /F2 22 Tf 1 1 1 rg 112 {h - 88} Td ({_pdf_escape("MadhuTechSkills")}) Tj ET',
         f'BT /F1 10 Tf 0.827 0.878 0.925 rg 112 {h - 103} Td ({_pdf_escape("ALL-ACCESS PROGRAMMING EDUCATION")}) Tj ET',
         # Certificate label on right of header
         f'BT /F2 11 Tf 0.851 0.969 0.949 rg {w - 255} {h - 85} Td ({_pdf_escape("VERIFIED CERTIFICATE")}) Tj ET',
@@ -132,7 +132,7 @@ def generate_certificate_pdf(
 
     # Right column: Issuer signature
     cmds.append(f'{navy} RG 0.8 w {w - 250} 112 m {w - 84} 112 l S')
-    cmds.append(f'BT /F2 11 Tf {navy} rg {w - 245} 98 Td ({_pdf_escape("MadhuTechSkill Academic Board")}) Tj ET')
+    cmds.append(f'BT /F2 11 Tf {navy} rg {w - 245} 98 Td ({_pdf_escape("MadhuTechSkills Academic Board")}) Tj ET')
     cmds.append(f'BT /F1 9 Tf {slate} rg {w - 245} 85 Td ({_pdf_escape("Verified Digital Credential")}) Tj ET')
 
     # Verification URL footer

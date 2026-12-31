@@ -135,7 +135,7 @@ export default function RegisterScreen() {
       })
       if (res.data?.access && res.data?.user) {
         await loginWithTokens(res.data.user, res.data.access, res.data.refresh)
-        showToast('Account created! Welcome to MadhuTechSkill.', 'success')
+        showToast('Account created! Welcome to MadhuTechSkills.', 'success')
         router.replace('/(tabs)/dashboard')
       } else {
         showToast('Account created! Please sign in.', 'success')
@@ -172,7 +172,7 @@ export default function RegisterScreen() {
             <BrandLogo size="md" />
             <Text style={[styles.title, { color: colors.text }]}>Create your account</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              One membership unlocks every course on MadhuTechSkill
+              One membership unlocks every course on MadhuTechSkills
             </Text>
           </View>
 

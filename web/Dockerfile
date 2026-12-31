@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build from repository root because web/ uses the root npm workspace lockfile:
-#   docker build -f web/Dockerfile -t madhutechskill-web .
+#   docker build -f web/Dockerfile -t madhutechskills-web .
 
 FROM node:22-alpine AS builder
 

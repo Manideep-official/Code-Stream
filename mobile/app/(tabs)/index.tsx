@@ -18,6 +18,7 @@ import { AppBadge, AppButton, AppCard } from '../../components/NativeUI'
 import { useTheme } from '../../hooks/useTheme'
 import { api, normalizeList } from '../../services/api'
 import { useAuthStore } from '../../store'
+import { resolveMediaUrl } from '../../constants/config'
 import { formatDurationShort, formatPrice } from '../../constants/theme'
 import type { Course, SubscriptionPlan } from '../../types'
 
@@ -151,8 +152,8 @@ export default function HomeScreen() {
                 >
                   <AppCard style={styles.courseCard}>
                     <View style={[styles.thumb, { backgroundColor: colors.bgTertiary }]}>
-                      {course.thumbnail_url ? (
-                        <Image source={{ uri: course.thumbnail_url }} style={styles.thumbImg} resizeMode="cover" />
+                      {resolveMediaUrl(course.thumbnail_url) ? (
+                        <Image source={{ uri: resolveMediaUrl(course.thumbnail_url)! }} style={styles.thumbImg} resizeMode="cover" />
                       ) : (
                         <PlayCircle size={32} color={colors.textMuted} />
                       )}

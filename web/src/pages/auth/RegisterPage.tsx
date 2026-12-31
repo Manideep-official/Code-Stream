@@ -286,7 +286,7 @@ export function RegisterPage() {
           }
         }
         login(response.data.user, response.data.access)
-        toast.success('Account created and verified! Welcome to MadhuTechSkill.')
+        toast.success('Account created and verified! Welcome to MadhuTechSkills.')
         navigate('/dashboard', { replace: true })
       } else {
         const details = response.error?.details
@@ -377,14 +377,14 @@ export function RegisterPage() {
 
         <div className="p-6 sm:p-8">
           <div className="text-center mb-7">
-            <Link to="/" className="inline-flex items-center justify-center mb-5" aria-label="MadhuTechSkill Home">
+            <Link to="/" className="inline-flex items-center justify-center mb-5" aria-label="MadhuTechSkills Home">
               <BrandLogo size="lg" />
             </Link>
             <h1 className="font-display text-2xl font-bold tracking-tight text-text-primary">
               Create your account
             </h1>
             <p className="text-sm text-text-secondary mt-1.5">
-              Start learning with verified credentials on MadhuTechSkill
+              Start learning with verified credentials on MadhuTechSkills
             </p>
           </div>
 

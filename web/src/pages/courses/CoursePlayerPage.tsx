@@ -201,11 +201,16 @@ export function CoursePlayerPage() {
       const videoEl = document.createElement('video-js')
       videoEl.className = 'vjs-big-play-centered vjs-fill select-none'
       videoEl.setAttribute('controls', 'true')
-      videoEl.setAttribute('controlsList', 'nodownload')
+      videoEl.setAttribute('controlsList', 'nodownload noremoteplayback')
+      videoEl.setAttribute('disablePictureInPicture', 'true')
       videoEl.setAttribute('preload', 'metadata')
       videoEl.addEventListener('contextmenu', (e) => e.preventDefault())
+      videoEl.addEventListener('dragstart', (e) => e.preventDefault())
       if (poster) videoEl.setAttribute('poster', poster)
       videoContainerRef.current.oncontextmenu = (e) => {
+        e.preventDefault()
+      }
+      videoContainerRef.current.ondragstart = (e) => {
         e.preventDefault()
       }
       videoContainerRef.current.innerHTML = ''
@@ -228,7 +233,6 @@ export function CoursePlayerPage() {
             'durationDisplay',
             'progressControl',
             'playbackRateMenuButton',
-            'pictureInPictureToggle',
             'fullscreenToggle',
           ],
         },
@@ -236,11 +240,66 @@ export function CoursePlayerPage() {
 
       playerRef.current = player
       player.ready(() => {
-        const innerVideo = player.el()?.querySelector('video')
+        const playerRoot = player.el()
+        const innerVideo = playerRoot?.querySelector('video')
         if (innerVideo) {
-          innerVideo.setAttribute('controlsList', 'nodownload')
+          innerVideo.setAttribute('controlsList', 'nodownload noremoteplayback')
+          innerVideo.setAttribute('disablePictureInPicture', 'true')
           innerVideo.addEventListener('contextmenu', (e) => e.preventDefault())
+          innerVideo.addEventListener('dragstart', (e) => e.preventDefault())
         }
+
+        // Dynamic forensic watermark mounted inside player root so it remains visible in fullscreen
+        if (playerRoot) {
+          const watermarkEl = document.createElement('div')
+          watermarkEl.setAttribute('aria-hidden', 'true')
+          watermarkEl.dataset.mtsWatermark = 'true'
+          Object.assign(watermarkEl.style, {
+            position: 'absolute',
+            zIndex: '25',
+            pointerEvents: 'none',
+            userSelect: 'none',
+            padding: '4px 10px',
+            borderRadius: '6px',
+            backgroundColor: 'rgba(10, 28, 46, 0.22)',
+            color: 'rgba(255, 255, 255, 0.34)',
+            fontFamily: 'var(--font-mono, monospace)',
+            fontSize: '11px',
+            fontWeight: '600',
+            letterSpacing: '0.03em',
+            whiteSpace: 'nowrap',
+            transition: 'top 600ms ease, left 600ms ease',
+            top: '12%',
+            left: '6%',
+          })
+          const positions = [
+            { top: '12%', left: '6%' },
+            { top: '16%', left: '62%' },
+            { top: '46%', left: '28%' },
+            { top: '72%', left: '8%' },
+            { top: '70%', left: '58%' },
+          ]
+          const identity = user ? `${user.email} · #${user.id}` : 'MadhuTechSkills'
+          const refreshWatermark = (idx: number) => {
+            const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            watermarkEl.textContent = `${identity} · ${clock}`
+            const pos = positions[idx % positions.length]
+            watermarkEl.style.top = pos.top
+            watermarkEl.style.left = pos.left
+          }
+          let step = 0
+          refreshWatermark(step)
+          playerRoot.appendChild(watermarkEl)
+          const wmTimer = window.setInterval(() => {
+            step += 1
+            refreshWatermark(step)
+          }, 8000)
+          player.on('dispose', () => {
+            window.clearInterval(wmTimer)
+            watermarkEl.remove()
+          })
+        }
+
         if (defaultPlaybackSpeed && defaultPlaybackSpeed !== 1) {
           player.playbackRate(defaultPlaybackSpeed)
         }
@@ -609,7 +668,11 @@ export function CoursePlayerPage() {
           </div>
 
           {/* Video Player Area — centered 16:9 box, strictly clipped */}
-          <div className="relative z-0 w-full bg-navy-950 flex items-center justify-center shrink-0 overflow-hidden">
+          <div
+            className="relative z-0 w-full bg-navy-950 flex items-center justify-center shrink-0 overflow-hidden select-none"
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+          >
             <div className="relative w-full aspect-video max-h-[65vh] overflow-hidden">
               {!currentLesson ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
