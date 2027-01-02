@@ -8,13 +8,11 @@ import {
   Copy,
   Check,
   Trash2,
-  Terminal,
   ChevronDown,
   ChevronUp,
   Clock,
   AlertCircle,
   CheckCircle2,
-  Lock,
   Loader2,
 } from 'lucide-react'
 import { AppShell } from '../../components/layout'
@@ -83,13 +81,6 @@ export function CodePlaygroundPage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const location = useLocation()
 
-  const { data: healthData } = useQuery({
-    queryKey: ['playground', 'health'],
-    queryFn: () => api.getPlaygroundHealth(),
-    staleTime: 30_000,
-    retry: false,
-  })
-
   const { data: langRes } = useQuery({
     queryKey: ['playground', 'languages'],
     queryFn: () => api.getPlaygroundLanguages(),
@@ -103,7 +94,6 @@ export function CodePlaygroundPage() {
     return FALLBACK_LANGUAGES
   }, [langRes])
 
-  const sandboxOnline = Boolean(healthData?.success)
   const [selectedLang, setSelectedLang] = useState<string>('python')
   const [codeByLang, setCodeByLang] = useState<Record<string, string>>({})
   const [stdin, setStdin] = useState<string>('')
@@ -261,33 +251,11 @@ export function CodePlaygroundPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="size-9 rounded-xl bg-primary-100 border border-primary-300/60 flex items-center justify-center text-teal-800 shrink-0">
-                <Terminal className="size-4.5" aria-hidden="true" />
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary">
-                Code Playground
-              </h1>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                  sandboxOnline
-                    ? 'bg-teal-500/10 border-teal-500/30 text-teal-700 dark:text-teal-300'
-                    : 'bg-bg-tertiary border-border-primary text-text-muted'
-                )}
-              >
-                <span
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    sandboxOnline ? 'bg-teal-600' : 'bg-text-muted'
-                  )}
-                  aria-hidden="true"
-                />
-                {sandboxOnline ? 'Sandbox Online' : 'Sandbox Offline'}
-              </span>
-            </div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary">
+              Code Playground
+            </h1>
             <p className="text-sm text-text-secondary">
-              Practice code snippets safely inside an isolated execution environment.
+              Write, run, and test code directly in your browser.
             </p>
           </div>
 
@@ -347,19 +315,14 @@ export function CodePlaygroundPage() {
 
         {/* Auth banner for guests */}
         {!isAuthenticated && (
-          <div className="rounded-2xl border border-border-primary bg-bg-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="size-9 rounded-xl bg-bg-tertiary flex items-center justify-center text-text-secondary shrink-0">
-                <Lock className="size-4" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-text-primary">
-                  Sign in to execute code
-                </p>
-                <p className="text-xs text-text-secondary">
-                  You can write and explore starter snippets right away. Running code requires a free MadhuTechSkills learner account.
-                </p>
-              </div>
+          <div className="rounded-2xl border border-border-primary bg-bg-card px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-text-primary">
+                Sign in to run code
+              </p>
+              <p className="text-xs text-text-secondary">
+                Create a free MadhuTechSkills account to execute snippets and view output.
+              </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link
@@ -517,7 +480,7 @@ export function CodePlaygroundPage() {
               {isRunning && (
                 <div className="flex items-center gap-2.5 text-slate-300 text-xs">
                   <Loader2 className="size-4 animate-spin text-teal-400" aria-hidden="true" />
-                  Executing in isolated sandbox...
+                  Running your code...
                 </div>
               )}
 
@@ -529,9 +492,7 @@ export function CodePlaygroundPage() {
 
               {!isRunning && !errorMessage && !result && (
                 <p className="text-slate-400 text-xs">
-                  {sandboxOnline
-                    ? 'Click "Run Code" (or press Ctrl / ⌘ + Enter) to see program output here.'
-                    : 'Sandbox server is currently offline. Once the isolated CompileBox EC2 is connected via COMPILEBOX_URL, output will appear here.'}
+                  Click "Run Code" (or press Ctrl / ⌘ + Enter) to see output here.
                 </p>
               )}
 
@@ -575,22 +536,19 @@ export function CodePlaygroundPage() {
             </div>
 
             {/* Footer telemetry */}
-            <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-border-primary bg-bg-secondary/50 text-[11px] text-text-muted">
-              <div className="flex items-center gap-3 flex-wrap">
-                <span>
-                  Exit code:{' '}
-                  <span className="font-mono font-semibold text-text-primary">
-                    {result?.exit_code ?? '—'}
-                  </span>
+            <div className="flex items-center gap-4 px-4 py-2 border-t border-border-primary bg-bg-secondary/50 text-[11px] text-text-muted">
+              <span>
+                Exit code:{' '}
+                <span className="font-mono font-semibold text-text-primary">
+                  {result?.exit_code ?? '—'}
                 </span>
-                <span>
-                  Time:{' '}
-                  <span className="font-mono font-semibold text-text-primary">
-                    {result ? `${totalTimeMs} ms` : '—'}
-                  </span>
+              </span>
+              <span>
+                Time:{' '}
+                <span className="font-mono font-semibold text-text-primary">
+                  {result ? `${totalTimeMs} ms` : '—'}
                 </span>
-              </div>
-              <span className="hidden sm:inline">Isolated EC2 Sandbox</span>
+              </span>
             </div>
           </div>
         </div>

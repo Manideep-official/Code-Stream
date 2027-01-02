@@ -1,4 +1,4 @@
-import type { AnalyticsOverview, MemberFilterStatus, MembersPage } from '../types'
+import type { AnalyticsOverview, DeletionRequestItem, DeletionRequestsPayload, MemberFilterStatus, MembersPage } from '../types'
 
 const ORIGIN = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '')
 const BASE = `${ORIGIN}/api/v1/private-analytics`
@@ -55,6 +55,20 @@ export const adminApi = {
     })
     return request<MembersPage>(`/members/?${qs.toString()}`)
   },
+
+  getDeletionRequests: () => request<DeletionRequestsPayload>('/deletion-requests/'),
+
+  approveDeletionRequest: (requestId: number, adminNotes: string) =>
+    request<DeletionRequestItem>(`/deletion-requests/${requestId}/approve/`, {
+      method: 'POST',
+      body: JSON.stringify({ admin_notes: adminNotes }),
+    }),
+
+  rejectDeletionRequest: (requestId: number, adminNotes: string) =>
+    request<DeletionRequestItem>(`/deletion-requests/${requestId}/reject/`, {
+      method: 'POST',
+      body: JSON.stringify({ admin_notes: adminNotes }),
+    }),
 
   async downloadExcel(status: MemberFilterStatus, search: string): Promise<{ ok: boolean; unauthorized?: boolean }> {
     const qs = new URLSearchParams({ status, search })

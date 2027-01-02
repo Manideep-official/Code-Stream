@@ -235,9 +235,27 @@ class TestOTTPaywallAndWorkflows:
         assert res_submit.data['data']['passed'] is True
         assert res_submit.data['data']['score'] == 100
 
-        # Complete both lessons -> auto-issue certificate
-        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['preview_lesson'].id})
-        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['paid_lesson'].id})
+        # Attempt to complete without watching -> strictly blocked
+        res_blocked = api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['preview_lesson'].id})
+        assert res_blocked.status_code == 400
+        assert res_blocked.data['error']['code'] == 'video_not_completed'
+        assert Certificate.objects.filter(user=subscriber_student, course=course).first() is None
+
+        # Simulate genuine continuous watching across both lessons -> auto-issue certificate
+        for lesson in (sample_courses['preview_lesson'], sample_courses['paid_lesson']):
+            dur = lesson.duration_seconds or 60
+            pos = 0
+            while pos < dur:
+                step = min(20, dur - pos)
+                pos += step
+                api_client.post('/api/v1/media/playback/heartbeat/', {
+                    'lesson_id': lesson.id,
+                    'position_seconds': pos,
+                    'watch_time_delta': step,
+                    'duration_seconds': dur,
+                })
+            res_done = api_client.post('/api/v1/media/playback/complete/', {'lesson_id': lesson.id})
+            assert res_done.status_code == 200
 
         cert = Certificate.objects.filter(user=subscriber_student, course=course).first()
         assert cert is not None
@@ -481,8 +499,34 @@ class TestOTTPaywallAndWorkflows:
         api_client.force_authenticate(user=subscriber_student)
         api_client.post(f'/api/v1/courses/quizzes/{quiz.id}/attempt/')
         api_client.post(f'/api/v1/courses/quizzes/{quiz.id}/submit/', {'answers': {'0': 1}, 'time_spent_seconds': 12}, format='json')
-        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['preview_lesson'].id})
-        api_client.post('/api/v1/media/playback/complete/', {'lesson_id': sample_courses['paid_lesson'].id})
+
+        # Scrubbing straight to the end with minimal watch time does NOT complete the lesson
+        preview = sample_courses['preview_lesson']
+        dur = preview.duration_seconds or 60
+        res_scrub = api_client.post('/api/v1/media/playback/heartbeat/', {
+            'lesson_id': preview.id,
+            'position_seconds': dur,
+            'watch_time_delta': 2,
+            'duration_seconds': dur,
+        })
+        assert res_scrub.status_code == 200
+        assert res_scrub.data['data']['completed'] is False
+        assert res_scrub.data['data']['completion_percentage'] < 10
+
+        # Watch both lessons completely -> auto-issues certificate
+        for lesson in (sample_courses['preview_lesson'], sample_courses['paid_lesson']):
+            lesson_dur = lesson.duration_seconds or 60
+            pos = 0
+            while pos < lesson_dur:
+                step = min(20, lesson_dur - pos)
+                pos += step
+                api_client.post('/api/v1/media/playback/heartbeat/', {
+                    'lesson_id': lesson.id,
+                    'position_seconds': pos,
+                    'watch_time_delta': step,
+                    'duration_seconds': lesson_dur,
+                })
+            assert api_client.post('/api/v1/media/playback/complete/', {'lesson_id': lesson.id}).status_code == 200
 
         cert = Certificate.objects.filter(user=subscriber_student, course=course).first()
         assert cert is not None

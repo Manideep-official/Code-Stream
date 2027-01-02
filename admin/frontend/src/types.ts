@@ -9,6 +9,8 @@ export interface AnalyticsSummary {
   total_enrollments: number
   total_watch_hours: number
   total_certificates_issued: number
+  deleted_accounts?: number
+  pending_deletion_requests?: number
 }
 
 export interface UsersMetrics {
@@ -127,4 +129,37 @@ export interface MembersPage {
   page: number
   page_size: number
   results: MemberRow[]
+}
+
+export interface DeletionRequestItem {
+  id: number
+  user_id: number | null
+  user_email: string
+  user_full_name: string
+  user_phone: string
+  reason: string
+  reason_display: string
+  experience_rating: string
+  experience_display: string
+  would_return: string
+  would_return_display: string
+  additional_feedback: string
+  status: 'pending' | 'approved' | 'rejected'
+  status_display: string
+  admin_notes: string
+  reviewed_by_email: string
+  reviewed_at: string | null
+  deleted_at: string | null
+  created_at: string
+}
+
+export interface DeletionRequestsPayload {
+  counts: {
+    pending: number
+    deleted: number
+    rejected: number
+  }
+  pending: DeletionRequestItem[]
+  deleted_accounts: DeletionRequestItem[]
+  rejected: DeletionRequestItem[]
 }

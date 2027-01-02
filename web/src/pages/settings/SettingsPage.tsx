@@ -1,441 +1,341 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Card } from '../../components/ui/Card'
-import { Badge } from '../../components/ui/Badge'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs'
 import { DashboardLayout } from '../../components/layout'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store'
-import { User, Mail, Phone, Lock, Bell, Palette, Save, KeyRound, Eye, EyeOff } from 'lucide-react'
+import { User, Mail, Phone, ExternalLink, CheckCircle2, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
 
+const REASON_OPTIONS = [
+  { value: 'too_expensive', label: 'Pricing is too high' },
+  { value: 'not_using', label: "I'm not using the platform enough" },
+  { value: 'missing_content', label: "Courses I need aren't available" },
+  { value: 'technical_issues', label: 'Technical or streaming issues' },
+  { value: 'switching_platform', label: 'Switching to another platform' },
+  { value: 'privacy_concerns', label: 'Privacy or data concerns' },
+  { value: 'other', label: 'Other reason' },
+]
+
+const EXPERIENCE_OPTIONS = [
+  { value: 'very_satisfied', label: 'Very satisfied' },
+  { value: 'satisfied', label: 'Satisfied' },
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'dissatisfied', label: 'Dissatisfied' },
+  { value: 'very_dissatisfied', label: 'Very dissatisfied' },
+]
+
+const RETURN_OPTIONS = [
+  { value: 'yes', label: 'Yes, likely' },
+  { value: 'maybe', label: 'Maybe in the future' },
+  { value: 'no', label: 'No' },
+]
+
+const LEGAL_LINKS = [
+  { label: 'Help Center', to: '/help', description: 'Guides, FAQs, and troubleshooting' },
+  { label: 'Contact Support', to: '/contact', description: 'Reach our support and auditing team' },
+  { label: 'Privacy Policy', to: '/privacy', description: 'How your account and data are handled' },
+  { label: 'Terms of Service', to: '/terms', description: 'Platform terms and usage policies' },
+  { label: 'Cookie Policy', to: '/cookies', description: 'Session and essential cookies overview' },
+]
+
+interface DeletionRequestRecord {
+  id: number
+  reason_display: string
+  experience_display: string
+  would_return_display: string
+  additional_feedback: string
+  status: 'pending' | 'approved' | 'rejected'
+  status_display: string
+  created_at: string
+}
+
 export function SettingsPage() {
-  const { user, hasActiveSubscription, updatePreferences, setAccessToken, logout } = useAuthStore()
-  const [saving, setSaving] = useState(false)
-  const [showSessions, setShowSessions] = useState(false)
-  const [deletePassword, setDeletePassword] = useState('')
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
-  const [showNewPassword, setShowNewPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [showDeletePassword, setShowDeletePassword] = useState(false)
+  const { user } = useAuthStore()
+  const [showSurvey, setShowSurvey] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [existingRequest, setExistingRequest] = useState<DeletionRequestRecord | null>(null)
+  const [loadingStatus, setLoadingStatus] = useState(true)
 
-  const [preferences, setPreferences] = useState({
-    language: user?.preferences?.language || 'en',
-    email_notifications: user?.preferences?.notifications?.email ?? true,
-    push_notifications: user?.preferences?.notifications?.push ?? true,
-    marketing_emails: user?.preferences?.notifications?.marketing ?? false,
-    playback_speed: user?.preferences?.playback?.speed || 1,
-    playback_quality: user?.preferences?.playback?.quality || 'auto',
-    autoplay: user?.preferences?.playback?.autoplay ?? true,
-  })
+  const [reason, setReason] = useState('')
+  const [experienceRating, setExperienceRating] = useState('neutral')
+  const [wouldReturn, setWouldReturn] = useState('maybe')
+  const [additionalFeedback, setAdditionalFeedback] = useState('')
 
-  const [passwordData, setPasswordData] = useState({
-    current_password: '',
-    new_password: '',
-    confirm_password: '',
-  })
-
-  const handlePreferencesSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    const nestedPreferences = {
-      theme: 'light' as const,
-      language: preferences.language,
-      notifications: {
-        email: preferences.email_notifications,
-        push: preferences.push_notifications,
-        marketing: preferences.marketing_emails,
-      },
-      playback: {
-        speed: preferences.playback_speed,
-        quality: preferences.playback_quality,
-        autoplay: preferences.autoplay,
-      },
-    }
-    try {
-      const response = await api.updateProfile({ preferences: nestedPreferences })
-      if (response.success) {
-        updatePreferences(nestedPreferences)
-        toast.success('Preferences saved')
-      } else {
-        toast.error(response.error?.message || 'Failed to save preferences')
-      }
-    } catch {
-      toast.error('Failed to save preferences')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!passwordData.current_password) {
-      toast.error('Please enter your current password')
-      return
-    }
-    if (passwordData.new_password !== passwordData.confirm_password) {
-      toast.error('Passwords do not match')
-      return
-    }
-    if (passwordData.new_password.length < 8) {
-      toast.error('Password must be at least 8 characters')
-      return
-    }
-    if (!/[A-Z]/.test(passwordData.new_password) || !/[a-z]/.test(passwordData.new_password) || !/[0-9]/.test(passwordData.new_password) || !/[!@#$%^&*]/.test(passwordData.new_password)) {
-      toast.error('Password must include uppercase, lowercase, number, and special character (!@#$%^&*)')
-      return
-    }
-    setSaving(true)
-    try {
-      const response = await api.changePassword({
-        old_password: passwordData.current_password,
-        new_password: passwordData.new_password,
-        new_password_confirm: passwordData.confirm_password,
-      })
-      if (response.success) {
-        if (response.data?.access) {
-          setAccessToken(response.data.access)
+  useEffect(() => {
+    let active = true
+    api
+      .getDeletionRequest()
+      .then((res) => {
+        if (active && res?.data) {
+          setExistingRequest(res.data as DeletionRequestRecord)
         }
-        toast.success('Password changed successfully')
-        setPasswordData({ current_password: '', new_password: '', confirm_password: '' })
-      } else {
-        toast.error(response.error?.message || 'Failed to change password')
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingStatus(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleSubmitSurvey = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!reason) {
+      toast.error('Please select a reason for deleting your account.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await api.submitDeletionRequest({
+        reason,
+        experience_rating: experienceRating,
+        would_return: wouldReturn,
+        additional_feedback: additionalFeedback.trim(),
+      })
+      if (res?.data) {
+        setExistingRequest(res.data as DeletionRequestRecord)
       }
-    } catch {
-      toast.error('Current password is incorrect or update failed')
+      setShowSurvey(false)
+      setReason('')
+      setAdditionalFeedback('')
+      toast.success('Deletion request submitted. Our auditing team will contact you.')
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        'Could not submit your deletion request. Please try again.'
+      toast.error(msg)
+      if (err?.response?.data?.data) {
+        setExistingRequest(err.response.data.data as DeletionRequestRecord)
+      }
     } finally {
-      setSaving(false)
+      setSubmitting(false)
     }
   }
+
+  const isPending = existingRequest?.status === 'pending'
 
   return (
     <DashboardLayout>
-      <div className="max-w-4xl space-y-6">
-        <div className="mb-8">
+      <div className="max-w-3xl space-y-6">
+        <div>
           <h1 className="text-3xl font-bold text-text-primary">Settings</h1>
-          <p className="text-text-secondary">Manage your account preferences, notifications, and security</p>
+          <p className="text-text-secondary mt-1">Manage your profile, support resources, and account status.</p>
         </div>
 
-        <Tabs defaultValue="account" className="w-full">
-          <TabsList className="w-full sm:grid sm:grid-cols-4">
-            <TabsTrigger value="account"><User className="h-4 w-4 mr-2" /> Account</TabsTrigger>
-            <TabsTrigger value="preferences"><Palette className="h-4 w-4 mr-2" /> Preferences</TabsTrigger>
-            <TabsTrigger value="notifications"><Bell className="h-4 w-4 mr-2" /> Notifications</TabsTrigger>
-            <TabsTrigger value="security"><Lock className="h-4 w-4 mr-2" /> Security</TabsTrigger>
-          </TabsList>
+        {/* Profile */}
+        <Card>
+          <div className="flex items-center gap-4 pb-6 mb-6 border-b border-border-primary">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-500 to-navy-900 flex items-center justify-center text-white font-bold text-xl shrink-0">
+              {user?.first_name?.[0] || user?.email?.[0] || 'U'}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-navy-900 truncate">{user?.full_name || user?.email}</h2>
+              <p className="text-sm text-text-muted truncate">{user?.email}</p>
+            </div>
+          </div>
 
-          <TabsContent value="account" className="mt-6">
-            <Card>
-              <div className="flex items-center gap-4 pb-6 mb-6 border-b border-border-primary">
-                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-500 to-navy-900 flex items-center justify-center text-white font-bold text-xl shrink-0">
-                  {user?.first_name?.[0] || user?.email?.[0] || 'U'}
-                </div>
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input
+                label="First Name"
+                value={user?.first_name || ''}
+                readOnly
+                disabled
+                leftIcon={<User className="h-5 w-5" />}
+              />
+              <Input
+                label="Last Name"
+                value={user?.last_name || ''}
+                readOnly
+                disabled
+                leftIcon={<User className="h-5 w-5" />}
+              />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input
+                label="Email Address"
+                type="email"
+                value={user?.email || ''}
+                readOnly
+                disabled
+                leftIcon={<Mail className="h-5 w-5" />}
+              />
+              <Input
+                label="Mobile Number"
+                type="tel"
+                value={user?.phone || 'Not provided'}
+                readOnly
+                disabled
+                leftIcon={<Phone className="h-5 w-5" />}
+              />
+            </div>
+          </div>
+        </Card>
+
+        {/* Support & Legal */}
+        <Card>
+          <h2 className="text-lg font-semibold text-text-primary mb-4">Support &amp; Legal</h2>
+          <div className="divide-y divide-border-primary">
+            {LEGAL_LINKS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="flex items-center justify-between gap-4 py-3.5 hover:bg-bg-secondary/60 -mx-2 px-2 rounded-lg transition-colors"
+              >
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-navy-900 truncate">{user?.full_name || user?.email}</h2>
-                    <Badge variant={hasActiveSubscription ? 'success' : 'outline'}>
-                      {hasActiveSubscription ? 'Pro Member' : 'Free'}
-                    </Badge>
-                  </div>
-                  <p className="text-sm text-text-muted truncate">{user?.email}</p>
+                  <p className="text-sm font-semibold text-text-primary">{item.label}</p>
+                  <p className="text-xs text-text-muted">{item.description}</p>
                 </div>
-              </div>
+                <ExternalLink className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
+              </Link>
+            ))}
 
-              <div className="space-y-4">
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Input
-                    label="First Name"
-                    value={user?.first_name || ''}
-                    readOnly
-                    disabled
-                    leftIcon={<User className="h-5 w-5" />}
-                  />
-                  <Input
-                    label="Last Name"
-                    value={user?.last_name || ''}
-                    readOnly
-                    disabled
-                    leftIcon={<User className="h-5 w-5" />}
-                  />
+            {/* Account Deletion row styled cleanly like the items above */}
+            <div className="pt-3.5">
+              {loadingStatus ? (
+                <div className="py-1">
+                  <p className="text-sm font-semibold text-text-primary">Delete Account</p>
+                  <p className="text-xs text-text-muted">Checking request status...</p>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Email Address"
-                    type="email"
-                    value={user?.email || ''}
-                    readOnly
-                    disabled
-                    leftIcon={<Mail className="h-5 w-5" />}
-                  />
-                  <Input
-                    label="Mobile Number"
-                    type="tel"
-                    value={user?.phone || 'Not provided'}
-                    readOnly
-                    disabled
-                    leftIcon={<Phone className="h-5 w-5" />}
-                  />
-                </div>
-              </div>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="preferences" className="mt-6">
-            <form id="preferences-form" onSubmit={handlePreferencesSubmit} className="space-y-6">
-              <Card>
-                <h3 className="font-semibold text-text-primary mb-4">Language</h3>
-                <div>
-                  <label htmlFor="pref-language" className="block text-sm font-medium text-text-secondary mb-2">Interface Language</label>
-                  <select id="pref-language" value={preferences.language} onChange={(e) => setPreferences({...preferences, language: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
-                    <option value="en">English</option>
-                    <option value="es">Spanish</option>
-                    <option value="fr">French</option>
-                    <option value="de">German</option>
-                    <option value="zh">Chinese</option>
-                    <option value="ja">Japanese</option>
-                    <option value="ko">Korean</option>
-                    <option value="pt">Portuguese</option>
-                  </select>
-                </div>
-              </Card>
-
-              <Card>
-                <h3 className="font-semibold text-text-primary mb-4">Playback</h3>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="pref-speed" className="block text-sm font-medium text-text-secondary mb-2">Default Speed</label>
-                    <select id="pref-speed" value={preferences.playback_speed} onChange={(e) => setPreferences({...preferences, playback_speed: parseFloat(e.target.value)})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
-                      <option value="0.5">0.5x</option>
-                      <option value="0.75">0.75x</option>
-                      <option value="1">1x (Normal)</option>
-                      <option value="1.25">1.25x</option>
-                      <option value="1.5">1.5x</option>
-                      <option value="2">2x</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="pref-quality" className="block text-sm font-medium text-text-secondary mb-2">Default Quality</label>
-                    <select id="pref-quality" value={preferences.playback_quality} onChange={(e) => setPreferences({...preferences, playback_quality: e.target.value})} className="w-full px-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20">
-                      <option value="auto">Auto</option>
-                      <option value="1080p">1080p</option>
-                      <option value="720p">720p</option>
-                      <option value="480p">480p</option>
-                      <option value="360p">360p</option>
-                    </select>
+              ) : isPending ? (
+                <div className="space-y-2 py-1">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-text-primary">Delete Account</p>
+                      <p className="text-xs text-text-muted">
+                        Request submitted on {new Date(existingRequest.created_at).toLocaleDateString()} — pending review by our auditing team.
+                      </p>
+                    </div>
+                    <Clock className="h-4 w-4 text-text-muted shrink-0" aria-hidden="true" />
                   </div>
                 </div>
-                <div className="mt-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={preferences.autoplay} onChange={(e) => setPreferences({...preferences, autoplay: e.target.checked})} className="h-4 w-4 rounded border-border-primary text-primary-600 focus:ring-2 focus:ring-primary-500/20" />
-                    <span className="text-text-secondary">Autoplay next lesson</span>
-                  </label>
+              ) : !showSurvey ? (
+                <div className="space-y-2">
+                  {existingRequest?.status === 'rejected' && (
+                    <div className="rounded-xl border border-border-primary bg-bg-secondary p-3 flex items-start gap-2 text-xs text-text-secondary">
+                      <CheckCircle2 className="h-4 w-4 text-primary-600 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>Your previous deletion request was reviewed and your account remains active.</span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowSurvey(true)}
+                    className="w-full flex items-center justify-between gap-4 py-1 hover:bg-bg-secondary/60 -mx-2 px-2 rounded-lg transition-colors text-left cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-text-primary">Delete Account</p>
+                      <p className="text-xs text-text-muted">Submit a request for our auditing team to review</p>
+                    </div>
+                    <span className="text-xs font-semibold text-text-secondary shrink-0">Request</span>
+                  </button>
                 </div>
-              </Card>
-
-              <Button type="submit" form="preferences-form" className="w-full sm:w-auto" isLoading={saving}>
-                <Save className="h-4 w-4 mr-2" /> Save Preferences
-              </Button>
-            </form>
-          </TabsContent>
-
-          <TabsContent value="notifications" className="mt-6">
-            <form onSubmit={handlePreferencesSubmit} className="space-y-6">
-              <Card>
-                <h3 className="font-semibold text-text-primary mb-4">Email Notifications</h3>
-                <div className="space-y-4">
-                  <NotificationToggle label="Course updates" description="New lessons and course announcements" value={preferences.email_notifications} onChange={(v) => setPreferences({...preferences, email_notifications: v})} />
-                  <NotificationToggle label="Marketing emails" description="Tips, offers, and product updates" value={preferences.marketing_emails} onChange={(v) => setPreferences({...preferences, marketing_emails: v})} />
-                </div>
-              </Card>
-              <Card>
-                <h3 className="font-semibold text-text-primary mb-4">Push Notifications</h3>
-                <div className="space-y-4">
-                  <NotificationToggle label="Push notifications" description="Receive notifications on your devices" value={preferences.push_notifications} onChange={(v) => setPreferences({...preferences, push_notifications: v})} />
-                </div>
-              </Card>
-              <Button type="submit" isLoading={saving}>
-                <Save className="h-4 w-4 mr-2" /> Save Notification Settings
-              </Button>
-            </form>
-          </TabsContent>
-
-          <TabsContent value="security" className="mt-6">
-            <Card>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <div>
-                  <h3 className="font-semibold text-text-primary">Change Password</h3>
-                  <p className="text-sm text-text-muted">Enter your current password to set a new one, or reset it via your verified email.</p>
-                </div>
-                <Button variant="outline" size="sm" asChild className="shrink-0 gap-1.5">
-                  <Link to="/forgot-password">
-                    <KeyRound className="h-4 w-4" /> Forgot Password?
-                  </Link>
-                </Button>
-              </div>
-              <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <Input
-                  label="Previous / Current Password"
-                  type={showCurrentPassword ? 'text' : 'password'}
-                  name="current_password"
-                  value={passwordData.current_password}
-                  onChange={(e) => setPasswordData({...passwordData, current_password: e.target.value})}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  leftIcon={<Lock className="h-5 w-5" />}
-                  rightIcon={
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-                      aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
-                    >
-                      {showCurrentPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  }
-                />
-                <Input
-                  label="New Password"
-                  type={showNewPassword ? 'text' : 'password'}
-                  name="new_password"
-                  value={passwordData.new_password}
-                  onChange={(e) => setPasswordData({...passwordData, new_password: e.target.value})}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  leftIcon={<Lock className="h-5 w-5" />}
-                  rightIcon={
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-                      aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-                    >
-                      {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  }
-                />
-                <Input
-                  label="Confirm New Password"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  name="confirm_password"
-                  value={passwordData.confirm_password}
-                  onChange={(e) => setPasswordData({...passwordData, confirm_password: e.target.value})}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  leftIcon={<Lock className="h-5 w-5" />}
-                  rightIcon={
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-                      aria-label={showConfirmPassword ? 'Hide confirm new password' : 'Show confirm new password'}
-                    >
-                      {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  }
-                />
-                <Button type="submit" className="w-full sm:w-auto" isLoading={saving}>
-                  <Save className="h-4 w-4 mr-2" /> Change Password
-                </Button>
-              </form>
-            </Card>
-
-            <Card className="mt-6">
-              <h3 className="font-semibold text-text-primary mb-2">Active Sessions</h3>
-              <p className="text-text-secondary text-sm mb-4">Maximum 2 simultaneous streaming devices are permitted per account.</p>
-              <Button variant="outline" onClick={() => setShowSessions(!showSessions)}>
-                {showSessions ? 'Hide Sessions' : 'View Sessions'}
-              </Button>
-              {showSessions && (
-                <div className="mt-4 p-4 rounded-xl bg-bg-secondary border border-border-primary flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-navy-900">Current Desktop Session</p>
-                    <p className="text-xs text-text-muted break-all">JWT Bearer Session • Signed in as {user?.email}</p>
-                  </div>
-                  <span className="shrink-0 px-2.5 py-1 rounded-full bg-success-100 text-success-700 text-xs font-semibold">Active</span>
-                </div>
-              )}
-            </Card>
-
-            <Card className="mt-6 border-error-500/30">
-              <h3 className="font-semibold text-error-600 mb-2">Danger Zone</h3>
-              <p className="text-text-secondary text-sm mb-4">Once you deactivate your account, you will be signed out immediately.</p>
-              {!showDeleteConfirm ? (
-                <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)}>Delete Account</Button>
               ) : (
-                <div className="space-y-3 max-w-md pt-2">
-                  <Input
-                    label="Confirm Current Password"
-                    type={showDeletePassword ? 'text' : 'password'}
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    placeholder="Enter password to confirm"
-                    autoComplete="current-password"
-                    leftIcon={<Lock className="h-5 w-5" />}
-                    rightIcon={
-                      <button
-                        type="button"
-                        onClick={() => setShowDeletePassword(!showDeletePassword)}
-                        className="text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-                        aria-label={showDeletePassword ? 'Hide delete confirmation password' : 'Show delete confirmation password'}
-                      >
-                        {showDeletePassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                      </button>
-                    }
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="destructive"
-                      disabled={!deletePassword.trim()}
-                      isLoading={deleting}
-                      onClick={async () => {
-                        setDeleting(true)
-                        try {
-                          await api.deleteAccount(deletePassword)
-                          toast.success('Account deactivated')
-                          await logout()
-                          window.location.href = '/login'
-                        } catch {
-                          toast.error('Invalid password')
-                        } finally {
-                          setDeleting(false)
-                        }
-                      }}
+                <form onSubmit={handleSubmitSurvey} className="space-y-4 pt-1 pb-1">
+                  <div>
+                    <p className="text-sm font-semibold text-text-primary">Delete Account Request</p>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Complete this brief survey. Our auditing team will contact you before any action is taken.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="del-reason" className="block text-sm font-medium text-text-primary mb-1.5">
+                      Why do you want to delete your account? <span className="text-error-600">*</span>
+                    </label>
+                    <select
+                      id="del-reason"
+                      required
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      className="w-full h-11 rounded-xl border border-border-primary bg-bg-card px-3.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
                     >
-                      Confirm Deactivation
+                      <option value="">Select a reason...</option>
+                      {REASON_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="del-experience" className="block text-sm font-medium text-text-primary mb-1.5">
+                        How was your overall experience?
+                      </label>
+                      <select
+                        id="del-experience"
+                        value={experienceRating}
+                        onChange={(e) => setExperienceRating(e.target.value)}
+                        className="w-full h-11 rounded-xl border border-border-primary bg-bg-card px-3.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                      >
+                        {EXPERIENCE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="del-return" className="block text-sm font-medium text-text-primary mb-1.5">
+                        Would you consider returning in the future?
+                      </label>
+                      <select
+                        id="del-return"
+                        value={wouldReturn}
+                        onChange={(e) => setWouldReturn(e.target.value)}
+                        className="w-full h-11 rounded-xl border border-border-primary bg-bg-card px-3.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+                      >
+                        {RETURN_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="del-feedback" className="block text-sm font-medium text-text-primary mb-1.5">
+                      Additional comments (optional)
+                    </label>
+                    <textarea
+                      id="del-feedback"
+                      rows={3}
+                      maxLength={1000}
+                      value={additionalFeedback}
+                      onChange={(e) => setAdditionalFeedback(e.target.value)}
+                      placeholder="Share anything that could help our team assist you..."
+                      className="w-full rounded-xl border border-border-primary bg-bg-card px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500/30 resize-y"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button type="submit" variant="primary" isLoading={submitting}>
+                      Submit Request
                     </Button>
-                    <Button variant="ghost" disabled={deleting} onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); setShowDeletePassword(false) }}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={submitting}
+                      onClick={() => setShowSurvey(false)}
+                    >
                       Cancel
                     </Button>
                   </div>
-                </div>
+                </form>
               )}
-            </Card>
-          </TabsContent>
-        </Tabs>
+            </div>
+          </div>
+        </Card>
       </div>
     </DashboardLayout>
-  )
-}
-
-function NotificationToggle({ label, description, value, onChange }: { label: string; description: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center justify-between gap-4 cursor-pointer">
-      <div className="min-w-0">
-        <p className="font-medium text-text-primary">{label}</p>
-        <p className="text-sm text-text-muted">{description}</p>
-      </div>
-      <input
-        type="checkbox"
-        checked={value}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 shrink-0 rounded border-border-primary text-primary-600 focus:ring-2 focus:ring-primary-500/20"
-      />
-    </label>
   )
 }

@@ -167,7 +167,11 @@ export function CoursePlayerPage() {
   const playerRef = useRef<Player | null>(null)
   const videoContainerRef = useRef<HTMLDivElement>(null)
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const lastHeartbeatTime = useRef(0)
+  const maxWatchedRef = useRef(0)
+  const lastTimeRef = useRef(0)
+  const pendingWatchDeltaRef = useRef(0)
+  const lastSeekToastRef = useRef(0)
+  const lessonCompletedRef = useRef(false)
   const quizStartTimeRef = useRef<number>(0)
   const loadLessonRef = useRef<((lesson: Lesson) => void) | null>(null)
 
@@ -205,43 +209,61 @@ export function CoursePlayerPage() {
     fetchCourseData()
   }, [slug, navigate])
 
+  const flushHeartbeat = useCallback(async (lessonId: number, force = false) => {
+    const player = playerRef.current
+    if (!player) return null
+    const delta = Math.round(pendingWatchDeltaRef.current)
+    if (!force && delta <= 0) return null
+    pendingWatchDeltaRef.current = 0
+    const position = Math.floor(player.currentTime() || 0)
+    const realDuration = Math.floor(player.duration() || 0)
+    try {
+      const res = await api.updatePlaybackProgress(lessonId, position, delta, realDuration)
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
+      queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
+      queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
+      if (res?.data?.completed && !lessonCompletedRef.current) {
+        lessonCompletedRef.current = true
+        markLessonComplete(lessonId)
+        queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
+        toast.success('Lesson completed!')
+      }
+      return res
+    } catch {
+      // Restore delta so it is sent on the next heartbeat retry
+      pendingWatchDeltaRef.current += delta
+      return null
+    }
+  }, [markLessonComplete, queryClient])
+
   const startHeartbeat = useCallback((lessonId: number) => {
     if (heartbeatRef.current) clearInterval(heartbeatRef.current)
-    lastHeartbeatTime.current = Date.now()
-
-    const sendHeartbeat = async () => {
+    heartbeatRef.current = setInterval(() => {
       if (playerRef.current && !playerRef.current.paused()) {
-        const position = Math.floor(playerRef.current.currentTime() || 0)
-        const realDuration = Math.floor(playerRef.current.duration() || 0)
-        const delta = Math.min(Math.floor((Date.now() - lastHeartbeatTime.current) / 1000), 15)
-        lastHeartbeatTime.current = Date.now()
-        try {
-          await api.updatePlaybackProgress(lessonId, position, delta, realDuration)
-          queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
-          queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
-          queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
-        } catch {
-          // Ignore intermittent network errors
-        }
+        void flushHeartbeat(lessonId)
       }
-    }
-
-    heartbeatRef.current = setInterval(sendHeartbeat, 10000)
-  }, [queryClient])
+    }, 10000)
+  }, [flushHeartbeat])
 
   const handleLessonEnded = useCallback(async (lessonId: number) => {
+    await flushHeartbeat(lessonId, true)
+    if (lessonCompletedRef.current) return
     try {
       await api.markLessonComplete(lessonId)
+      lessonCompletedRef.current = true
       markLessonComplete(lessonId)
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
       queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
       queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
       queryClient.invalidateQueries({ queryKey: queryKeys.certificates.list })
       toast.success('Lesson completed!')
-    } catch {
-      // ignore
+    } catch (err: any) {
+      const code = err?.response?.data?.error?.code
+      if (code === 'video_not_completed') {
+        toast.error('Please watch the full video lesson to mark it complete.')
+      }
     }
-  }, [markLessonComplete, queryClient])
+  }, [flushHeartbeat, markLessonComplete, queryClient])
 
   const initializePlayer = useCallback(
     (src: string, streamType: string, lessonId: number, poster?: string) => {
@@ -313,14 +335,12 @@ export function CoursePlayerPage() {
             zIndex: '25',
             pointerEvents: 'none',
             userSelect: 'none',
-            padding: '4px 10px',
-            borderRadius: '6px',
-            backgroundColor: 'rgba(10, 28, 46, 0.22)',
-            color: 'rgba(255, 255, 255, 0.34)',
+            color: 'rgba(255, 255, 255, 0.3)',
+            textShadow: '0 1px 2px rgba(0, 0, 0, 0.45)',
             fontFamily: 'var(--font-mono, monospace)',
-            fontSize: '11px',
-            fontWeight: '600',
-            letterSpacing: '0.03em',
+            fontSize: '9.5px',
+            fontWeight: '500',
+            letterSpacing: '0.02em',
             whiteSpace: 'nowrap',
             transition: 'top 600ms ease, left 600ms ease',
             top: '12%',
@@ -333,7 +353,7 @@ export function CoursePlayerPage() {
             { top: '72%', left: '8%' },
             { top: '70%', left: '58%' },
           ]
-          const identity = user ? `${user.email} · #${user.id}` : 'MadhuTechSkills'
+          const identity = user?.email || 'MadhuTechSkills'
           const refreshWatermark = (idx: number) => {
             const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             watermarkEl.textContent = `${identity} · ${clock}`
@@ -373,37 +393,58 @@ export function CoursePlayerPage() {
           )
         }
       })
-      player.on('timeupdate', () => setCurrentTime(player.currentTime() || 0))
+      player.on('timeupdate', () => {
+        const cur = player.currentTime() || 0
+        if (!lessonCompletedRef.current && cur > maxWatchedRef.current + 3) {
+          player.currentTime(maxWatchedRef.current)
+          const now = Date.now()
+          if (now - lastSeekToastRef.current > 3000) {
+            lastSeekToastRef.current = now
+            toast('Please watch the lesson without skipping ahead.')
+          }
+          return
+        }
+        const dt = cur - lastTimeRef.current
+        if (!player.paused() && dt > 0 && dt <= 2.5) {
+          pendingWatchDeltaRef.current += dt
+          if (cur > maxWatchedRef.current) {
+            maxWatchedRef.current = cur
+          }
+        }
+        lastTimeRef.current = cur
+        setCurrentTime(cur)
+      })
+      player.on('seeking', () => {
+        const target = player.currentTime() || 0
+        if (!lessonCompletedRef.current && target > maxWatchedRef.current + 3) {
+          player.currentTime(maxWatchedRef.current)
+          lastTimeRef.current = maxWatchedRef.current
+          const now = Date.now()
+          if (now - lastSeekToastRef.current > 3000) {
+            lastSeekToastRef.current = now
+            toast('Please watch the lesson without skipping ahead.')
+          }
+          return
+        }
+        lastTimeRef.current = target
+      })
       player.on('play', () => {
-        lastHeartbeatTime.current = Date.now()
+        lastTimeRef.current = player.currentTime() || 0
         setPlaying(true)
       })
       player.on('pause', () => {
         setPlaying(false)
-        const position = Math.floor(player.currentTime() || 0)
-        const realDuration = Math.floor(player.duration() || 0)
-        const elapsed = lastHeartbeatTime.current
-          ? Math.min(Math.floor((Date.now() - lastHeartbeatTime.current) / 1000), 15)
-          : 0
-        lastHeartbeatTime.current = Date.now()
-        if (elapsed > 0 || position > 0) {
-          api.updatePlaybackProgress(lessonId, position, elapsed, realDuration)
-            .then(() => {
-              queryClient.invalidateQueries({ queryKey: queryKeys.progress.list })
-              queryClient.invalidateQueries({ queryKey: queryKeys.progress.continueWatching })
-              queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.list })
-            })
-            .catch(() => {})
-        }
+        void flushHeartbeat(lessonId, true)
       })
       player.on('ended', () => {
-        handleLessonEnded(lessonId)
-        if (autoplayEnabled) {
-          const next = getNextLesson(modules, lessonId)
-          if (next && (next.is_accessible ?? (next.is_preview || canAccessPaid))) {
-            loadLessonRef.current?.(next)
+        void handleLessonEnded(lessonId).then(() => {
+          if (autoplayEnabled && lessonCompletedRef.current) {
+            const next = getNextLesson(modules, lessonId)
+            if (next && (next.is_accessible ?? (next.is_preview || canAccessPaid))) {
+              loadLessonRef.current?.(next)
+            }
           }
-        }
+        })
       })
       player.on('ratechange', () => setPlaybackRate(player.playbackRate() || 1))
       player.on('volumechange', () => setVolume(player.muted() ? 0 : (player.volume() ?? 1)))
@@ -417,7 +458,7 @@ export function CoursePlayerPage() {
 
       startHeartbeat(lessonId)
     },
-    [setDuration, setCurrentTime, setPlaying, setPlaybackRate, setVolume, setFullscreen, setPiP, handleLessonEnded, startHeartbeat, defaultPlaybackSpeed, autoplayEnabled, modules, canAccessPaid]
+    [setDuration, setCurrentTime, setPlaying, setPlaybackRate, setVolume, setFullscreen, setPiP, handleLessonEnded, flushHeartbeat, startHeartbeat, defaultPlaybackSpeed, autoplayEnabled, modules, canAccessPaid]
   )
 
   const loadLesson = useCallback(
@@ -428,6 +469,19 @@ export function CoursePlayerPage() {
         toast.error('Active subscription required to unlock this lesson')
         return
       }
+
+      const alreadyDone = Boolean(lesson.progress?.completed || completedLessons.has(lesson.id))
+      const savedPct = Math.max(0, Math.min(100, Number(lesson.progress?.completion_percentage) || 0))
+      const safeWatchedSeed =
+        alreadyDone
+          ? Infinity
+          : lesson.duration_seconds > 0
+            ? Math.floor((savedPct / 100) * lesson.duration_seconds)
+            : 0
+      lessonCompletedRef.current = alreadyDone
+      maxWatchedRef.current = safeWatchedSeed
+      lastTimeRef.current = 0
+      pendingWatchDeltaRef.current = 0
 
       setCurrentLessonState(lesson)
       setCurrentLesson(lesson.id)
@@ -457,7 +511,7 @@ export function CoursePlayerPage() {
         setStreamError(msg)
       }
     },
-    [canAccessPaid, setCurrentLesson, setSidebarLesson, setSearchParams, initializePlayer]
+    [canAccessPaid, completedLessons, setCurrentLesson, setSidebarLesson, setSearchParams, initializePlayer]
   )
 
   useEffect(() => {

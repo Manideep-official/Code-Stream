@@ -28,7 +28,7 @@ const features = [
   { icon: Code, title: 'Code-First Learning', description: 'Syntax-ready code snippets, downloadable resources, and quizzes.' },
   { icon: Award, title: 'Verified Certificates', description: 'Cryptographically verifiable certificates issued automatically on completion.' },
   { icon: Globe, title: 'Cross-Platform Sync', description: 'Start on desktop, continue seamlessly across devices.' },
-  { icon: Shield, title: 'Enterprise Security', description: 'JWT authentication, role-based access control, and protected streaming.' },
+  { icon: Shield, title: 'Dedicated Access', description: 'Private account protection and uninterrupted course streaming across devices.' },
 ]
 
 const faqs = [
@@ -121,10 +121,6 @@ export function PricingPage() {
         ) : (
           <div className="hero-gradient border-b border-border-primary py-16">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl">
-              <Badge variant="primary" size="lg" className="mb-5">
-                <Zap className="h-4 w-4" />
-                All-Access Membership · Cancel Anytime
-              </Badge>
               <h1 className="text-4xl sm:text-5xl font-extrabold text-navy-900 mb-5">
                 Simple, Transparent <span className="text-primary-600">Pricing</span>
               </h1>

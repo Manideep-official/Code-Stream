@@ -34,20 +34,20 @@ import {
   Menu,
   X,
   CreditCard,
-  Sparkles,
+  Tag,
 } from 'lucide-react'
 import { EDITORIAL_EASE } from '../motion/MotionPrimitives'
 
 const publicNavigation = [
   { name: 'Courses', href: '/courses', icon: BookOpen },
-  { name: 'Pricing', href: '/pricing', icon: Sparkles },
+  { name: 'Pricing', href: '/pricing', icon: Tag },
   { name: 'Certificates', href: '/certificates', icon: Trophy },
 ]
 
 const authNavigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Courses', href: '/courses', icon: BookOpen },
-  { name: 'Pricing', href: '/pricing', icon: Sparkles },
+  { name: 'Pricing', href: '/pricing', icon: Tag },
   { name: 'Certificates', href: '/certificates', icon: Trophy },
 ]
 

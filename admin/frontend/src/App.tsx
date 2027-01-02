@@ -5,10 +5,12 @@ import { AnalyticsCharts } from './components/AnalyticsCharts'
 import { MembersTab } from './components/MembersTab'
 import { CoursesTab } from './components/CoursesTab'
 import { SubscriptionsTab } from './components/SubscriptionsTab'
+import { DeletionRequestsTab } from './components/DeletionRequestsTab'
+import { DeletedAccountsTab } from './components/DeletedAccountsTab'
 import { adminApi } from './services/api'
-import type { AnalyticsOverview, MemberFilterStatus, MembersPage } from './types'
+import type { AnalyticsOverview, DeletionRequestsPayload, MemberFilterStatus, MembersPage } from './types'
 
-type ActiveTab = 'members' | 'courses' | 'subscriptions'
+type ActiveTab = 'members' | 'courses' | 'subscriptions' | 'deletion-requests' | 'deleted-accounts'
 
 interface ToastMessage {
   text: string
@@ -21,6 +23,8 @@ export function App() {
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null)
   const [members, setMembers] = useState<MembersPage | null>(null)
   const [membersLoading, setMembersLoading] = useState(false)
+  const [deletions, setDeletions] = useState<DeletionRequestsPayload | null>(null)
+  const [deletionsLoading, setDeletionsLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState<ActiveTab>('members')
@@ -82,6 +86,22 @@ export function App() {
     }
   }, [statusFilter, debouncedSearch, page])
 
+  const loadDeletions = useCallback(async () => {
+    setDeletionsLoading(true)
+    try {
+      const res = await adminApi.getDeletionRequests()
+      if (res.status === 401 || res.status === 403) {
+        setAdminEmail(null)
+        return
+      }
+      if (res.ok && res.data) {
+        setDeletions(res.data)
+      }
+    } finally {
+      setDeletionsLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     adminApi
       .checkStatus()
@@ -96,8 +116,9 @@ export function App() {
   useEffect(() => {
     if (adminEmail) {
       void loadOverview()
+      void loadDeletions()
     }
-  }, [adminEmail, loadOverview])
+  }, [adminEmail, loadOverview, loadDeletions])
 
   useEffect(() => {
     if (adminEmail) {
@@ -114,8 +135,36 @@ export function App() {
   }
 
   const handleRefresh = async () => {
-    await Promise.all([loadOverview(), loadMembers()])
+    await Promise.all([loadOverview(), loadMembers(), loadDeletions()])
     showToast('Analytics refreshed.', 'success')
+  }
+
+  const handleApproveDeletion = async (id: number, notes: string) => {
+    const res = await adminApi.approveDeletionRequest(id, notes)
+    if (res.status === 401 || res.status === 403) {
+      setAdminEmail(null)
+      return
+    }
+    if (res.ok) {
+      showToast('Account removed from active users and sign-in.', 'success')
+      await Promise.all([loadOverview(), loadMembers(), loadDeletions()])
+    } else {
+      showToast(res.message || 'Could not approve deletion request.', 'error')
+    }
+  }
+
+  const handleRejectDeletion = async (id: number, notes: string) => {
+    const res = await adminApi.rejectDeletionRequest(id, notes)
+    if (res.status === 401 || res.status === 403) {
+      setAdminEmail(null)
+      return
+    }
+    if (res.ok) {
+      showToast('Deletion request rejected; account remains active.', 'info')
+      await Promise.all([loadOverview(), loadDeletions()])
+    } else {
+      showToast(res.message || 'Could not reject deletion request.', 'error')
+    }
   }
 
   const handleExportExcel = async () => {
@@ -258,6 +307,38 @@ export function App() {
                           Subscriptions &amp; Plans
                         </button>
                       </li>
+                      <li className="nav-item" role="presentation">
+                        <button
+                          type="button"
+                          role="tab"
+                          className={`nav-link fw-semibold ${activeTab === 'deletion-requests' ? 'active' : ''}`}
+                          onClick={() => setActiveTab('deletion-requests')}
+                        >
+                          <i className="bi bi-person-dash me-1" />
+                          Deletion Requests
+                          {(deletions?.counts.pending ?? 0) > 0 && (
+                            <span className="badge rounded-pill text-bg-warning ms-1">
+                              {deletions?.counts.pending}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                      <li className="nav-item" role="presentation">
+                        <button
+                          type="button"
+                          role="tab"
+                          className={`nav-link fw-semibold ${activeTab === 'deleted-accounts' ? 'active' : ''}`}
+                          onClick={() => setActiveTab('deleted-accounts')}
+                        >
+                          <i className="bi bi-trash me-1" />
+                          Deleted Accounts
+                          {(deletions?.counts.deleted ?? 0) > 0 && (
+                            <span className="badge rounded-pill text-bg-danger ms-1">
+                              {deletions?.counts.deleted}
+                            </span>
+                          )}
+                        </button>
+                      </li>
                     </ul>
                   </div>
 
@@ -282,6 +363,21 @@ export function App() {
                       <SubscriptionsTab
                         memberships={overview.memberships}
                         subscriptions={overview.recent_subscriptions}
+                      />
+                    )}
+                    {activeTab === 'deletion-requests' && (
+                      <DeletionRequestsTab
+                        pending={deletions?.pending ?? []}
+                        rejected={deletions?.rejected ?? []}
+                        loading={deletionsLoading}
+                        onApprove={handleApproveDeletion}
+                        onReject={handleRejectDeletion}
+                      />
+                    )}
+                    {activeTab === 'deleted-accounts' && (
+                      <DeletedAccountsTab
+                        items={deletions?.deleted_accounts ?? []}
+                        loading={deletionsLoading}
                       />
                     )}
                   </div>

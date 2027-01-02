@@ -50,18 +50,15 @@ export function ProfilePage() {
               src={user?.avatar}
               name={user?.full_name || user?.email}
               size="2xl"
-              status={hasActiveSubscription ? 'online' : 'offline'}
             />
             <div className="flex-1 text-center lg:text-left">
               <div className="flex flex-wrap items-center gap-2 justify-center lg:justify-start mb-2">
                 <h1 className="text-3xl font-bold text-navy-900">{user?.full_name || user?.email}</h1>
-                {hasActiveSubscription ? (
+                {hasActiveSubscription && (
                   <Badge variant="success" className="gap-1">
                     <CheckCircle className="h-3 w-3" />
-                    Subscribed Member
+                    All-Access Member
                   </Badge>
-                ) : (
-                  <Badge variant="outline">Viewer</Badge>
                 )}
               </div>
               <p className="text-text-secondary mb-2 break-all">{user?.email}</p>

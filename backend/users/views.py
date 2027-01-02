@@ -22,6 +22,7 @@ from .serializers import (
     OtpSendSerializer,
     OtpVerifySerializer,
     FirebaseAuthSerializer,
+    AccountDeletionRequestSerializer,
 )
 from .otp import (
     OTP_COOLDOWN_SECONDS,
@@ -477,22 +478,56 @@ class AuthViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
     def delete_account(self, request):
-        """Deactivate current user account after password confirmation and revoke tokens."""
-        password = request.data.get('password')
-        if not password or not request.user.check_password(password):
+        """Legacy endpoint disabled — accounts are removed only after survey + admin audit."""
+        return Response({
+            'success': False,
+            'error': {
+                'code': 'deletion_survey_required',
+                'message': _('Account deletion requires submitting the exit survey for auditing team review.'),
+            },
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['get', 'post'], permission_classes=[permissions.IsAuthenticated])
+    def deletion_request(self, request):
+        """View latest deletion request status or submit a new exit-survey deletion request."""
+        from .models import AccountDeletionRequest
+
+        if request.method == 'GET':
+            latest = AccountDeletionRequest.objects.filter(user=request.user).order_by('-created_at').first()
+            return Response({
+                'success': True,
+                'data': AccountDeletionRequestSerializer(latest).data if latest else None,
+            })
+
+        # Prevent duplicate pending requests
+        existing = AccountDeletionRequest.objects.filter(
+            user=request.user,
+            status=AccountDeletionRequest.Status.PENDING,
+        ).first()
+        if existing:
             return Response({
                 'success': False,
-                'error': {'code': 'invalid_password', 'message': _('Valid password confirmation is required')},
-            }, status=status.HTTP_400_BAD_REQUEST)
+                'error': {
+                    'code': 'request_already_pending',
+                    'message': _('Your account deletion request is already pending review. Our auditing team will contact you soon.'),
+                },
+                'data': AccountDeletionRequestSerializer(existing).data,
+            }, status=status.HTTP_409_CONFLICT)
 
-        user = request.user
-        user.is_active = False
-        user.save(update_fields=['is_active', 'updated_at'])
-        _blacklist_all_user_tokens(user)
+        serializer = AccountDeletionRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record = serializer.save(
+            user=request.user,
+            user_email=request.user.email,
+            user_full_name=request.user.get_full_name() or request.user.email.split('@')[0],
+            user_phone=request.user.phone or '',
+            status=AccountDeletionRequest.Status.PENDING,
+        )
         return Response({
             'success': True,
-            'message': _('Account deactivated successfully'),
-        })
+            'message': _('Your account deletion request has been submitted. Our auditing team will contact you before any action is taken.'),
+            'data': AccountDeletionRequestSerializer(record).data,
+        }, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def dev_outbox(self, request):

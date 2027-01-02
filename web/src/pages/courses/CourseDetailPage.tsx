@@ -24,7 +24,6 @@ import {
   AlertCircle,
   Download,
   Code,
-  Sparkles,
 } from 'lucide-react'
 import { formatDurationShort, cn } from '../../lib/utils'
 import toast from 'react-hot-toast'
@@ -287,10 +286,9 @@ export function CourseDetailPage() {
                   ) : (
                     <>
                       <div className="p-4 rounded-xl bg-teal-50 border border-teal-200">
-                        <div className="flex items-center gap-2 text-teal-800 font-bold text-sm mb-1">
-                          <Sparkles className="h-4 w-4 text-primary-600" />
+                        <p className="text-teal-800 font-bold text-sm mb-1">
                           All-Access Membership Required
-                        </div>
+                        </p>
                         <p className="text-xs text-text-secondary">
                           Subscribe once to unlock this course plus every other language track on MadhuTechSkills.
                         </p>

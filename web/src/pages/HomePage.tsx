@@ -15,7 +15,6 @@ import {
   StaggerGrid,
   StaggerItem,
   KineticLift,
-  StatusPulse,
   EDITORIAL_EASE,
 } from '../components/motion/MotionPrimitives'
 import {
@@ -146,15 +145,14 @@ export function HomePage() {
           <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             {/* Left Copy */}
             <div className="lg:col-span-6 space-y-6">
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: EDITORIAL_EASE }}
+                transition={{ duration: 0.4, ease: EDITORIAL_EASE }}
+                className="text-xs font-semibold tracking-[0.16em] uppercase text-primary-700"
               >
-                <span className="inline-flex items-center gap-2 bg-teal-200/90 text-teal-800 border border-teal-300/60 rounded-full px-4 py-1.5 text-xs font-bold tracking-wider uppercase">
-                  <StatusPulse label="MadhuTechSkills · All-Access Membership" />
-                </span>
-              </motion.div>
+                MadhuTechSkills · Engineering Tracks
+              </motion.p>
 
               <motion.h1
                 initial={{ opacity: 0, y: 18 }}

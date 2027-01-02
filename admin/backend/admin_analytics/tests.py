@@ -220,3 +220,79 @@ class TestPrivateAdminAnalytics:
         mem_sheet = wb['Students & Members']
         emails = [mem_sheet.cell(row=r, column=3).value for r in range(2, mem_sheet.max_row + 1)]
         assert 'excelstudent@test.com' in emails
+
+    def test_account_deletion_survey_and_admin_approval_workflow(self, monkeypatch):
+        from rest_framework.test import APIClient
+
+        student = User.objects.create_user(
+            email='leaving@test.com',
+            password='StrongPassword123!',
+            first_name='Leaving',
+            last_name='Learner',
+            phone='+919999900000',
+            is_email_verified=True,
+        )
+        api = APIClient()
+        api.force_authenticate(user=student)
+
+        # Direct instant delete is blocked
+        legacy = api.post('/api/v1/auth/delete_account/', {'password': 'StrongPassword123!'})
+        assert legacy.status_code == 400
+        assert legacy.data['error']['code'] == 'deletion_survey_required'
+        student.refresh_from_db()
+        assert student.is_active is True
+
+        # Submit deletion survey
+        submitted = api.post('/api/v1/auth/deletion-request/', {
+            'reason': 'not_using',
+            'experience_rating': 'satisfied',
+            'would_return': 'maybe',
+            'additional_feedback': 'Taking a short break.',
+        })
+        assert submitted.status_code == 201
+        req_id = submitted.data['data']['id']
+
+        # Duplicate pending request blocked
+        dup = api.post('/api/v1/auth/deletion-request/', {'reason': 'other'})
+        assert dup.status_code == 409
+
+        # Owner authenticates and sees pending request
+        token, _ = self._authenticate_owner(monkeypatch)
+        listed = self.client.get('/api/v1/private-analytics/deletion-requests/', HTTP_X_ANALYTICS_TOKEN=token)
+        assert listed.status_code == 200
+        assert listed.json()['data']['counts']['pending'] == 1
+        assert listed.json()['data']['pending'][0]['user_email'] == 'leaving@test.com'
+
+        # Owner approves deletion request
+        approved = self.client.post(
+            f'/api/v1/private-analytics/deletion-requests/{req_id}/approve/',
+            data={'admin_notes': 'Verified with user over call.'},
+            content_type='application/json',
+            HTTP_X_ANALYTICS_TOKEN=token,
+        )
+        assert approved.status_code == 200
+
+        student.refresh_from_db()
+        assert student.is_active is False
+        assert student.deleted_at is not None
+
+        # User cannot log in anymore
+        api.force_authenticate(user=None)
+        login_res = api.post('/api/v1/auth/token/', {
+            'email': 'leaving@test.com',
+            'password': 'StrongPassword123!',
+        })
+        assert login_res.status_code in (400, 401)
+
+        # Excluded from active students/members, visible in Deleted Accounts
+        overview = self.client.get('/api/v1/private-analytics/overview/', HTTP_X_ANALYTICS_TOKEN=token)
+        assert overview.json()['data']['summary']['total_students'] == 0
+        assert overview.json()['data']['summary']['deleted_accounts'] == 1
+
+        members = self.client.get('/api/v1/private-analytics/members/?status=all', HTTP_X_ANALYTICS_TOKEN=token)
+        assert members.json()['data']['count'] == 0
+
+        after = self.client.get('/api/v1/private-analytics/deletion-requests/', HTTP_X_ANALYTICS_TOKEN=token)
+        assert after.json()['data']['counts']['pending'] == 0
+        assert after.json()['data']['counts']['deleted'] == 1
+        assert after.json()['data']['deleted_accounts'][0]['user_email'] == 'leaving@test.com'

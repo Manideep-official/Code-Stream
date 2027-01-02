@@ -20,6 +20,7 @@ from courses.models import (
     UserProgress,
 )
 from subscriptions.models import Subscription, SubscriptionPlan
+from users.models import AccountDeletionRequest
 
 User = get_user_model()
 
@@ -39,9 +40,13 @@ def get_private_analytics_overview() -> dict:
     last_14d_start = (now - timedelta(days=13)).replace(hour=0, minute=0, second=0, microsecond=0)
     last_30d = now - timedelta(days=30)
 
-    # --- Users & Students ---
-    users_qs = User.objects.all()
+    # --- Users & Students (exclude approved/deleted accounts) ---
+    users_qs = User.objects.filter(deleted_at__isnull=True)
     students_qs = users_qs.filter(role=User.Role.STUDENT)
+    deleted_accounts_count = User.objects.filter(deleted_at__isnull=False).count()
+    pending_deletion_requests_count = AccountDeletionRequest.objects.filter(
+        status=AccountDeletionRequest.Status.PENDING
+    ).count()
 
     active_member_ids = set(
         Subscription.objects.filter(
@@ -225,6 +230,8 @@ def get_private_analytics_overview() -> dict:
             'total_enrollments': total_enrollments,
             'total_watch_hours': total_watch_hours,
             'total_certificates_issued': total_certificates_issued,
+            'deleted_accounts': deleted_accounts_count,
+            'pending_deletion_requests': pending_deletion_requests_count,
         },
         'users': {
             'total_users': total_users,
@@ -286,13 +293,15 @@ def list_members(status_filter: str = 'all', search: str = '', page: int = 1, pa
         ).values_list('user_id', flat=True).distinct()
     )
 
-    qs = User.objects.filter(role=User.Role.STUDENT).order_by('-created_at')
+    qs = User.objects.filter(role=User.Role.STUDENT, deleted_at__isnull=True).order_by('-created_at')
     if status_filter == 'active':
         qs = qs.filter(id__in=active_member_ids)
     elif status_filter == 'inactive':
         qs = qs.exclude(id__in=active_member_ids)
     elif status_filter == 'disabled':
         qs = qs.filter(is_active=False)
+    elif status_filter == 'deleted':
+        qs = User.objects.filter(deleted_at__isnull=False).order_by('-deleted_at')
 
     cleaned_search = (search or '').strip()
     if cleaned_search:
@@ -352,3 +361,102 @@ def list_members(status_filter: str = 'all', search: str = '', page: int = 1, pa
         'page_size': page_size,
         'results': results,
     }
+
+
+def _serialize_deletion_request(req: AccountDeletionRequest) -> dict:
+    user = req.user
+    return {
+        'id': req.id,
+        'user_id': req.user_id,
+        'user_email': req.user_email,
+        'user_full_name': req.user_full_name or req.user_email.split('@')[0],
+        'user_phone': req.user_phone,
+        'reason': req.reason,
+        'reason_display': req.get_reason_display(),
+        'experience_rating': req.experience_rating,
+        'experience_display': req.get_experience_rating_display(),
+        'would_return': req.would_return,
+        'would_return_display': req.get_would_return_display(),
+        'additional_feedback': req.additional_feedback,
+        'status': req.status,
+        'status_display': req.get_status_display(),
+        'admin_notes': req.admin_notes,
+        'reviewed_by_email': req.reviewed_by_email,
+        'reviewed_at': req.reviewed_at.isoformat() if req.reviewed_at else None,
+        'deleted_at': user.deleted_at.isoformat() if (user and user.deleted_at) else (req.reviewed_at.isoformat() if req.status == AccountDeletionRequest.Status.APPROVED and req.reviewed_at else None),
+        'created_at': req.created_at.isoformat(),
+    }
+
+
+def list_deletion_requests() -> dict:
+    """Return pending deletion requests, approved deleted accounts, and rejected requests."""
+    qs = AccountDeletionRequest.objects.select_related('user').order_by('-created_at')
+    pending = []
+    deleted_accounts = []
+    rejected = []
+    for req in qs:
+        item = _serialize_deletion_request(req)
+        if req.status == AccountDeletionRequest.Status.PENDING:
+            pending.append(item)
+        elif req.status == AccountDeletionRequest.Status.APPROVED:
+            deleted_accounts.append(item)
+        else:
+            rejected.append(item)
+    return {
+        'counts': {
+            'pending': len(pending),
+            'deleted': len(deleted_accounts),
+            'rejected': len(rejected),
+        },
+        'pending': pending,
+        'deleted_accounts': deleted_accounts,
+        'rejected': rejected,
+    }
+
+
+def approve_deletion_request(request_id: int, admin_email: str, admin_notes: str = '') -> tuple[bool, dict | str]:
+    """Approve an account deletion request, remove the user from active accounts, and revoke all tokens."""
+    from django.core.cache import cache
+    from users.views import _blacklist_all_user_tokens
+
+    try:
+        req = AccountDeletionRequest.objects.select_related('user').get(id=request_id)
+    except AccountDeletionRequest.DoesNotExist:
+        return False, 'not_found'
+
+    if req.status != AccountDeletionRequest.Status.PENDING:
+        return False, 'already_reviewed'
+
+    now = timezone.now()
+    user = req.user
+    if user is not None:
+        user.is_active = False
+        user.deleted_at = now
+        user.save(update_fields=['is_active', 'deleted_at', 'updated_at'])
+        _blacklist_all_user_tokens(user)
+        cache.delete(f"user_sub_active_{user.id}")
+
+    req.status = AccountDeletionRequest.Status.APPROVED
+    req.reviewed_by_email = admin_email
+    req.reviewed_at = now
+    req.admin_notes = (admin_notes or '').strip()[:1000]
+    req.save(update_fields=['status', 'reviewed_by_email', 'reviewed_at', 'admin_notes', 'updated_at'])
+    return True, _serialize_deletion_request(req)
+
+
+def reject_deletion_request(request_id: int, admin_email: str, admin_notes: str = '') -> tuple[bool, dict | str]:
+    """Reject a pending account deletion request, keeping the user account active."""
+    try:
+        req = AccountDeletionRequest.objects.select_related('user').get(id=request_id)
+    except AccountDeletionRequest.DoesNotExist:
+        return False, 'not_found'
+
+    if req.status != AccountDeletionRequest.Status.PENDING:
+        return False, 'already_reviewed'
+
+    req.status = AccountDeletionRequest.Status.REJECTED
+    req.reviewed_by_email = admin_email
+    req.reviewed_at = timezone.now()
+    req.admin_notes = (admin_notes or '').strip()[:1000]
+    req.save(update_fields=['status', 'reviewed_by_email', 'reviewed_at', 'admin_notes', 'updated_at'])
+    return True, _serialize_deletion_request(req)

@@ -234,6 +234,21 @@ class MobileApiClient {
     return res.data as ApiEnvelope<any>
   }
 
+  async getDeletionRequest() {
+    const res = await this.client.get('/auth/deletion-request/')
+    return res.data as ApiEnvelope<any>
+  }
+
+  async submitDeletionRequest(payload: {
+    reason: string
+    experience_rating: string
+    would_return: string
+    additional_feedback?: string
+  }) {
+    const res = await this.client.post('/auth/deletion-request/', payload)
+    return res.data as ApiEnvelope<any>
+  }
+
   // ── Courses & Enrollment ──────────────────────────────────────────────────
   async getCourses(params?: { search?: string; language?: string; level?: string; page?: number; page_size?: number }) {
     const res = await this.client.get('/courses/courses/', { params })

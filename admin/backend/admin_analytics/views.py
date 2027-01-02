@@ -26,7 +26,13 @@ from .auth import (
     verify_admin_otp,
 )
 from .permissions import IsPrivateAnalyticsOwner
-from .services import get_private_analytics_overview, list_members
+from .services import (
+    approve_deletion_request,
+    get_private_analytics_overview,
+    list_deletion_requests,
+    list_members,
+    reject_deletion_request,
+)
 
 
 class AnalyticsAuthThrottle(ScopedRateThrottle):
@@ -209,3 +215,55 @@ def analytics_export_excel(request):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@extend_schema(exclude=True)
+@api_view(['GET'])
+@permission_classes([IsPrivateAnalyticsOwner])
+def analytics_deletion_requests(request):
+    """List pending deletion survey requests, deleted accounts, and rejected requests."""
+    return Response({'success': True, 'data': list_deletion_requests()})
+
+
+@extend_schema(exclude=True)
+@api_view(['POST'])
+@permission_classes([IsPrivateAnalyticsOwner])
+def analytics_approve_deletion(request, request_id: int):
+    """Approve a pending account deletion request and remove the account from active users/login."""
+    session = get_analytics_session(extract_session_token(request))
+    admin_email = (session or {}).get('email', '')
+    admin_notes = str(request.data.get('admin_notes') or '')
+    ok, payload = approve_deletion_request(request_id, admin_email=admin_email, admin_notes=admin_notes)
+    if not ok:
+        if payload == 'not_found':
+            return Response(
+                {'success': False, 'error': {'code': 'not_found', 'message': 'Deletion request not found.'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(
+            {'success': False, 'error': {'code': 'already_reviewed', 'message': 'This request has already been reviewed.'}},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response({'success': True, 'message': 'Account deletion approved and user removed from active access.', 'data': payload})
+
+
+@extend_schema(exclude=True)
+@api_view(['POST'])
+@permission_classes([IsPrivateAnalyticsOwner])
+def analytics_reject_deletion(request, request_id: int):
+    """Reject a pending account deletion request and keep the user account active."""
+    session = get_analytics_session(extract_session_token(request))
+    admin_email = (session or {}).get('email', '')
+    admin_notes = str(request.data.get('admin_notes') or '')
+    ok, payload = reject_deletion_request(request_id, admin_email=admin_email, admin_notes=admin_notes)
+    if not ok:
+        if payload == 'not_found':
+            return Response(
+                {'success': False, 'error': {'code': 'not_found', 'message': 'Deletion request not found.'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(
+            {'success': False, 'error': {'code': 'already_reviewed', 'message': 'This request has already been reviewed.'}},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response({'success': True, 'message': 'Deletion request rejected; account remains active.', 'data': payload})

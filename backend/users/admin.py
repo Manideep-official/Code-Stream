@@ -6,7 +6,20 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
 
-from .models import User
+from .models import AccountDeletionRequest, User
+
+
+@admin.register(AccountDeletionRequest)
+class AccountDeletionRequestAdmin(admin.ModelAdmin):
+    list_display = ['user_email', 'user_full_name', 'reason', 'experience_rating', 'status', 'created_at', 'reviewed_at']
+    list_filter = ['status', 'reason', 'experience_rating', 'created_at']
+    search_fields = ['user_email', 'user_full_name', 'user_phone', 'additional_feedback']
+    readonly_fields = [
+        'user', 'user_email', 'user_full_name', 'user_phone',
+        'reason', 'experience_rating', 'would_return', 'additional_feedback',
+        'reviewed_by_email', 'reviewed_at', 'created_at', 'updated_at',
+    ]
+    ordering = ['-created_at']
 
 
 @admin.register(User)

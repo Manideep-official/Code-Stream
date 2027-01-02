@@ -315,6 +315,7 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
             'success': True,
             'data': {
                 'position_seconds': progress.last_position_seconds,
+                'watch_time_seconds': progress.watch_time_seconds,
                 'completion_percentage': progress.completion_percentage,
                 'completed': progress.completed,
             }
@@ -322,7 +323,7 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
 
     @action(detail=False, methods=['post'])
     def complete(self, request):
-        """Mark lesson as completed."""
+        """Mark lesson as completed only after the learner genuinely watches the video."""
         from courses.models import UserProgress
 
         raw_lesson_id = request.data.get('lesson_id')
@@ -357,7 +358,23 @@ class PlaybackTrackingViewSet(viewsets.GenericViewSet):
             user=request.user,
             lesson=lesson,
         )
-        progress.mark_completed()
+        if not progress.can_complete():
+            return Response({
+                'success': False,
+                'error': {
+                    'code': 'video_not_completed',
+                    'message': 'Please watch the full video lesson before completing it.',
+                },
+                'data': {
+                    'completed': False,
+                    'completion_percentage': progress.completion_percentage,
+                    'watch_time_seconds': progress.watch_time_seconds,
+                    'required_watch_seconds': progress.required_watch_seconds(),
+                }
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not progress.completed:
+            progress.mark_completed()
 
         return Response({
             'success': True,

@@ -1,8 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -11,11 +14,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import * as ScreenCapture from 'expo-screen-capture'
+import * as ScreenOrientation from 'expo-screen-orientation'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   CheckCircle,
   Lock,
+  Maximize2,
+  Minimize2,
   PlayCircle,
 } from 'lucide-react-native'
 import { AppBadge, AppButton, AppCard } from '../../components/NativeUI'
@@ -63,28 +69,47 @@ function BunnyVideoPlayer({
   url,
   lessonId,
   speed,
-  initialPosition,
+  initialMaxWatched,
+  isCompleted,
   watermarkLabel,
-  onComplete,
+  isFullscreen,
+  onExitFullscreen,
+  onProgressUpdate,
+  onAutoCompleted,
   onCaptureDetected,
+  onSeekBlocked,
 }: {
   url: string
   lessonId: number
   speed: number
-  initialPosition: number
+  initialMaxWatched: number
+  isCompleted: boolean
   watermarkLabel: string
-  onComplete: () => void
+  isFullscreen: boolean
+  onExitFullscreen: () => void
+  onProgressUpdate: (pct: number) => void
+  onAutoCompleted: () => void
   onCaptureDetected: () => void
+  onSeekBlocked: () => void
 }) {
-  const lastHeartbeatRef = useRef<number>(0)
-  const finishedRef = useRef(false)
+  const lastHeartbeatAtRef = useRef<number>(Date.now())
+  const maxWatchedRef = useRef<number>(isCompleted ? Number.POSITIVE_INFINITY : Math.max(0, initialMaxWatched))
+  const lastTimeRef = useRef<number>(0)
+  const pendingDeltaRef = useRef<number>(0)
+  const lastSeekToastRef = useRef<number>(0)
+  const completedRef = useRef<boolean>(isCompleted)
   const didSeekRef = useRef(false)
 
   const player = useVideoPlayer(url, (instance) => {
     instance.loop = false
-    instance.timeUpdateEventInterval = 5
+    instance.timeUpdateEventInterval = 0.5
     instance.playbackRate = speed
   })
+
+  useEffect(() => {
+    completedRef.current = isCompleted
+    if (isCompleted) maxWatchedRef.current = Number.POSITIVE_INFINITY
+  }, [isCompleted])
 
   useEffect(() => {
     try {
@@ -93,35 +118,103 @@ function BunnyVideoPlayer({
   }, [player, speed])
 
   useEffect(() => {
-    finishedRef.current = false
     didSeekRef.current = false
+    lastTimeRef.current = 0
+    pendingDeltaRef.current = 0
+    lastHeartbeatAtRef.current = Date.now()
+
+    const flush = async (force = false) => {
+      const delta = Math.round(pendingDeltaRef.current)
+      if (!force && delta <= 0) return
+      pendingDeltaRef.current = 0
+      const position = Math.floor(player.currentTime || 0)
+      const duration = player.duration ? Math.floor(player.duration) : undefined
+      try {
+        const res = await api.sendPlaybackHeartbeat({
+          lesson_id: lessonId,
+          position_seconds: position,
+          duration_seconds: duration,
+          watch_time_delta: delta,
+        })
+        const data = res?.data
+        if (typeof data?.completion_percentage === 'number') {
+          onProgressUpdate(data.completion_percentage)
+        }
+        if (data?.completed && !completedRef.current) {
+          completedRef.current = true
+          maxWatchedRef.current = Number.POSITIVE_INFINITY
+          onAutoCompleted()
+        }
+      } catch {
+        pendingDeltaRef.current += delta
+      }
+    }
+
     const statusSub = player.addListener('statusChange', ({ status }) => {
-      if (status === 'readyToPlay' && !didSeekRef.current && initialPosition > 5) {
+      if (status === 'readyToPlay' && !didSeekRef.current && initialMaxWatched > 5 && !isCompleted) {
         didSeekRef.current = true
+        lastTimeRef.current = initialMaxWatched
         try {
-          player.currentTime = initialPosition
+          player.currentTime = initialMaxWatched
         } catch {}
       }
     })
+    const playingSub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (!isPlaying) {
+        void flush(true)
+      } else {
+        lastTimeRef.current = player.currentTime || 0
+        lastHeartbeatAtRef.current = Date.now()
+      }
+    })
     const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
+      const cur = Number(currentTime) || 0
+      if (!completedRef.current && cur > maxWatchedRef.current + 3) {
+        try {
+          player.currentTime = maxWatchedRef.current
+        } catch {}
+        lastTimeRef.current = maxWatchedRef.current
+        const now = Date.now()
+        if (now - lastSeekToastRef.current > 3000) {
+          lastSeekToastRef.current = now
+          onSeekBlocked()
+        }
+        return
+      }
+      const dt = cur - lastTimeRef.current
+      if (player.playing && dt > 0 && dt <= 2.5) {
+        pendingDeltaRef.current += dt
+        if (cur > maxWatchedRef.current) {
+          maxWatchedRef.current = cur
+        }
+      }
+      lastTimeRef.current = cur
+
+      const dur = Number(player.duration) || 0
+      if (dur > 0 && !completedRef.current) {
+        const pct = Math.min(99, Math.round((Math.min(maxWatchedRef.current, dur) / dur) * 100))
+        onProgressUpdate(pct)
+      }
+
       const now = Date.now()
-      if (player.playing && now - lastHeartbeatRef.current > 15000) {
-        lastHeartbeatRef.current = now
-        api
-          .sendPlaybackHeartbeat({
-            lesson_id: lessonId,
-            position_seconds: Math.floor(currentTime || 0),
-            duration_seconds: player.duration ? Math.floor(player.duration) : undefined,
-            watch_time_delta: 15,
-          })
-          .catch(() => {})
+      if (player.playing && now - lastHeartbeatAtRef.current >= 10000) {
+        lastHeartbeatAtRef.current = now
+        void flush(false)
       }
     })
     const endSub = player.addListener('playToEnd', () => {
-      if (!finishedRef.current) {
-        finishedRef.current = true
-        onComplete()
-      }
+      void (async () => {
+        await flush(true)
+        if (completedRef.current) return
+        try {
+          await api.markLessonComplete(lessonId)
+          completedRef.current = true
+          maxWatchedRef.current = Number.POSITIVE_INFINITY
+          onAutoCompleted()
+        } catch {
+          onSeekBlocked()
+        }
+      })()
     })
     const captureSub = ScreenCapture.addScreenshotListener(() => {
       try {
@@ -130,24 +223,64 @@ function BunnyVideoPlayer({
       onCaptureDetected()
     })
     return () => {
+      void flush(true)
       statusSub.remove()
+      playingSub.remove()
       timeSub.remove()
       endSub.remove()
       captureSub.remove()
     }
-  }, [initialPosition, lessonId, onCaptureDetected, onComplete, player])
+  }, [initialMaxWatched, isCompleted, lessonId, onAutoCompleted, onCaptureDetected, onProgressUpdate, onSeekBlocked, player])
+
+  const videoSurface = (
+    <VideoView
+      player={player}
+      style={styles.video}
+      contentFit="contain"
+      nativeControls
+      surfaceType={Platform.OS === 'android' ? 'textureView' : undefined}
+      fullscreenOptions={{ enable: false, orientation: 'landscape' }}
+      allowsPictureInPicture={false}
+    />
+  )
 
   return (
-    <View style={styles.video}>
-      <VideoView
-        player={player}
-        style={styles.video}
-        contentFit="contain"
-        nativeControls
-        allowsPictureInPicture={false}
-      />
-      <DynamicWatermark label={watermarkLabel} />
-    </View>
+    <>
+      <View style={styles.video}>
+        {!isFullscreen ? (
+          <>
+            {videoSurface}
+            <DynamicWatermark label={watermarkLabel} />
+          </>
+        ) : (
+          <View style={styles.fullscreenPlaceholder}>
+            <Text style={styles.fullscreenPlaceholderText}>Playing in fullscreen</Text>
+          </View>
+        )}
+      </View>
+
+      <Modal
+        visible={isFullscreen}
+        animationType="fade"
+        statusBarTranslucent
+        supportedOrientations={['landscape', 'landscape-left', 'landscape-right']}
+        onRequestClose={onExitFullscreen}
+      >
+        <StatusBar hidden={isFullscreen} />
+        <View style={styles.fullscreenContainer}>
+          {videoSurface}
+          <DynamicWatermark label={watermarkLabel} />
+          <Pressable
+            onPress={onExitFullscreen}
+            hitSlop={12}
+            style={styles.exitFullscreenBtn}
+            accessibilityLabel="Exit fullscreen"
+          >
+            <Minimize2 size={20} color="#ffffff" />
+          </Pressable>
+        </View>
+      </Modal>
+    </>
   )
 }
 
@@ -158,7 +291,7 @@ export default function CoursePlayerScreen() {
   const { colors } = useTheme()
   const { user, hasActiveSubscription } = useAuthStore()
   const showToast = useUIStore((s) => s.showToast)
-  const watermarkLabel = user ? `${user.email} · #${user.id}` : 'MadhuTechSkills'
+  const watermarkLabel = user?.email || 'MadhuTechSkills'
 
   // Block screenshots & screen recording on Android (FLAG_SECURE) and blur app switcher on iOS
   useEffect(() => {
@@ -177,8 +310,29 @@ export default function CoursePlayerScreen() {
   const [streamError, setStreamError] = useState<string | null>(null)
   const [tab, setTab] = useState<'lessons' | 'notes' | 'code'>('lessons')
   const [speed, setSpeed] = useState(1)
-  const [completing, setCompleting] = useState(false)
   const [completedIds, setCompletedIds] = useState<Set<number>>(new Set())
+  const [watchPct, setWatchPct] = useState(0)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  const enterFullscreen = useCallback(async () => {
+    setIsFullscreen(true)
+    try {
+      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE)
+    } catch {}
+  }, [])
+
+  const exitFullscreen = useCallback(async () => {
+    setIsFullscreen(false)
+    try {
+      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      ScreenOrientation.unlockAsync().catch(() => {})
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -246,24 +400,38 @@ export default function CoursePlayerScreen() {
     }
   }, [currentLesson?.id])
 
-  const handleComplete = async () => {
+  const handleAutoCompleted = useCallback(() => {
     if (!currentLesson) return
-    setCompleting(true)
-    try {
-      await api.markLessonComplete(currentLesson.id)
-      setCompletedIds((prev) => new Set([...prev, currentLesson.id]))
-      queryClient.invalidateQueries({ queryKey: ['mobile', 'enrollments'] })
-      queryClient.invalidateQueries({ queryKey: ['mobile', 'progress'] })
-      queryClient.invalidateQueries({ queryKey: ['mobile', 'continue'] })
-      showToast('Lesson marked complete!', 'success')
-    } catch (err) {
-      showToast(api.extractError(err, 'Could not update progress'), 'error')
-    } finally {
-      setCompleting(false)
-    }
-  }
+    setCompletedIds((prev) => new Set([...prev, currentLesson.id]))
+    setWatchPct(100)
+    queryClient.invalidateQueries({ queryKey: ['mobile', 'enrollments'] })
+    queryClient.invalidateQueries({ queryKey: ['mobile', 'progress'] })
+    queryClient.invalidateQueries({ queryKey: ['mobile', 'continue'] })
+    showToast('Lesson completed!', 'success')
+  }, [currentLesson, queryClient, showToast])
+
+  useEffect(() => {
+    if (!currentLesson) return
+    setWatchPct(
+      completedIds.has(currentLesson.id)
+        ? 100
+        : Math.max(0, Math.min(99, Number(currentLesson.progress?.completion_percentage) || 0))
+    )
+  }, [currentLesson?.id])
+
+  const handleSeekBlocked = useCallback(() => {
+    showToast('Please watch the lesson without skipping ahead.', 'info')
+  }, [showToast])
+
+  const handleCaptureDetected = useCallback(() => {
+    showToast('Screenshots and screen recording are disabled during lesson playback.', 'error')
+  }, [showToast])
 
   const isDone = currentLesson ? completedIds.has(currentLesson.id) : false
+  const initialMaxWatched =
+    currentLesson && !isDone && (currentLesson.duration_seconds || 0) > 0
+      ? Math.floor(((Number(currentLesson.progress?.completion_percentage) || 0) / 100) * (currentLesson.duration_seconds || 0))
+      : 0
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
@@ -302,12 +470,15 @@ export default function CoursePlayerScreen() {
             url={streamUrl}
             lessonId={currentLesson.id}
             speed={speed}
-            initialPosition={currentLesson.progress?.last_position_seconds || 0}
+            initialMaxWatched={initialMaxWatched}
+            isCompleted={isDone}
             watermarkLabel={watermarkLabel}
-            onComplete={handleComplete}
-            onCaptureDetected={() =>
-              showToast('Screenshots and screen recording are disabled during lesson playback.', 'error')
-            }
+            isFullscreen={isFullscreen}
+            onExitFullscreen={exitFullscreen}
+            onProgressUpdate={setWatchPct}
+            onAutoCompleted={handleAutoCompleted}
+            onCaptureDetected={handleCaptureDetected}
+            onSeekBlocked={handleSeekBlocked}
           />
         ) : (
           <ActivityIndicator color={colors.primary} size="large" />
@@ -335,16 +506,28 @@ export default function CoursePlayerScreen() {
             </Pressable>
           ))}
         </ScrollView>
-        {currentLesson ? (
-          <AppButton
-            title={isDone ? 'Completed' : 'Mark Done'}
-            variant={isDone ? 'outline' : 'primary'}
-            size="sm"
-            loading={completing}
-            icon={<CheckCircle size={15} color={isDone ? colors.success : colors.white} />}
-            onPress={handleComplete}
-          />
-        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {streamUrl ? (
+            <Pressable
+              onPress={enterFullscreen}
+              hitSlop={8}
+              style={[
+                styles.speedChip,
+                { backgroundColor: colors.bgSecondary, borderColor: colors.border, paddingHorizontal: 9 },
+              ]}
+              accessibilityLabel="Enter landscape fullscreen"
+            >
+              <Maximize2 size={15} color={colors.text} />
+            </Pressable>
+          ) : null}
+          {currentLesson ? (
+            isDone ? (
+              <AppBadge label="Completed" tone="success" />
+            ) : (
+              <AppBadge label={`${watchPct}% watched`} tone="primary" />
+            )
+          ) : null}
+        </View>
       </View>
 
       {/* Tabs */}
@@ -465,16 +648,46 @@ const styles = StyleSheet.create({
   video: { width: '100%', height: '100%' },
   watermarkWrap: {
     position: 'absolute',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(10, 28, 46, 0.22)',
+    zIndex: 20,
+    elevation: 20,
   },
   watermarkText: {
-    color: 'rgba(255, 255, 255, 0.36)',
-    fontSize: 10.5,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    color: 'rgba(255, 255, 255, 0.3)',
+    fontSize: 9,
+    fontWeight: '500',
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  fullscreenPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#000000',
+  },
+  fullscreenPlaceholderText: {
+    color: '#9fb3c8',
+    fontSize: 12,
+  },
+  fullscreenContainer: {
+    flex: 1,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  exitFullscreenBtn: {
+    position: 'absolute',
+    top: 18,
+    right: 22,
+    zIndex: 30,
+    elevation: 30,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   streamError: { padding: 20, alignItems: 'center' },
   controlsBar: {

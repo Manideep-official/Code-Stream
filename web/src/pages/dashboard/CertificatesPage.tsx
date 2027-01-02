@@ -97,9 +97,6 @@ export function CertificatesPage({ verifyOnly = false }: { verifyOnly?: boolean 
           <div className="w-full max-w-2xl space-y-6">
             <Card className="p-8 no-print">
               <div className="text-center mb-6">
-                <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-100 flex items-center justify-center">
-                  <Trophy className="h-8 w-8 text-primary-600" />
-                </div>
                 <h1 className="font-display text-3xl font-bold text-text-primary mb-2">Verify Certificate</h1>
                 <p className="text-sm text-text-muted">Enter a MadhuTechSkills certificate ID to verify authenticity or download the official PDF.</p>
               </div>

@@ -256,3 +256,24 @@ class OtpVerifySerializer(serializers.Serializer):
         if not cleaned.isdigit() or len(cleaned) != 6:
             raise serializers.ValidationError(_('Enter a valid 6-digit numeric code.'))
         return cleaned
+
+
+class AccountDeletionRequestSerializer(serializers.ModelSerializer):
+    """Serializer for submitting and viewing exit-survey account deletion requests."""
+
+    reason_display = serializers.CharField(source='get_reason_display', read_only=True)
+    experience_display = serializers.CharField(source='get_experience_rating_display', read_only=True)
+    would_return_display = serializers.CharField(source='get_would_return_display', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        from .models import AccountDeletionRequest
+        model = AccountDeletionRequest
+        fields = [
+            'id', 'reason', 'reason_display',
+            'experience_rating', 'experience_display',
+            'would_return', 'would_return_display',
+            'additional_feedback', 'status', 'status_display',
+            'created_at', 'reviewed_at',
+        ]
+        read_only_fields = ['id', 'status', 'status_display', 'created_at', 'reviewed_at']

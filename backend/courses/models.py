@@ -388,9 +388,26 @@ class UserProgress(models.Model):
         self.completed_at = timezone.now()
         self.completion_percentage = 100
         self.save(update_fields=['completed', 'completed_at', 'completion_percentage', 'updated_at'])
-    
+
+    def required_watch_seconds(self, duration_override=0):
+        """Minimum real watched seconds required to complete this lesson (90% of duration)."""
+        lesson_duration = duration_override or (self.lesson.duration_seconds if self.lesson else 0) or 0
+        if lesson_duration <= 0:
+            return 1
+        return max(1, int(lesson_duration * 0.90))
+
+    def can_complete(self, duration_override=0):
+        """Return True only when the learner has genuinely watched the required timeline."""
+        if self.completed:
+            return True
+        lesson_duration = duration_override or (self.lesson.duration_seconds if self.lesson else 0) or 0
+        required = self.required_watch_seconds(lesson_duration)
+        if lesson_duration > 0:
+            return self.watch_time_seconds >= required and self.last_position_seconds >= required
+        return self.watch_time_seconds >= required
+
     def update_position(self, position_seconds, watch_time_delta=0):
-        """Update playback position safely without negative values or duplicate saves."""
+        """Update playback position and only count genuine watched timeline toward completion."""
         try:
             pos = max(0, int(float(position_seconds or 0)))
         except (TypeError, ValueError):
@@ -408,12 +425,13 @@ class UserProgress(models.Model):
             'last_position_seconds', 'watch_time_seconds',
             'completion_percentage', 'updated_at',
         ]
-        # Auto-complete at 90%
+        # Completion percentage is strictly bounded by real watched seconds (prevents scrubbing to 100%)
         lesson_duration = self.lesson.duration_seconds if self.lesson else 0
         if lesson_duration > 0:
-            pct = (pos / lesson_duration) * 100
-            self.completion_percentage = max(self.completion_percentage, min(int(pct), 100))
-            if pct >= 90 and not self.completed:
+            watched_ratio = min(self.watch_time_seconds, pos) / lesson_duration
+            pct = int(watched_ratio * 100)
+            self.completion_percentage = max(self.completion_percentage, min(pct, 99 if not self.completed else 100))
+            if self.can_complete(lesson_duration) and not self.completed:
                 self.completed = True
                 self.completed_at = timezone.now()
                 self.completion_percentage = 100

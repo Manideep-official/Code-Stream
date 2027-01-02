@@ -33,6 +33,7 @@ urlpatterns = [
     path('otp/send/', AuthViewSet.as_view({'post': 'otp_send'}), name='otp_send'),
     path('otp/verify/', AuthViewSet.as_view({'post': 'otp_verify'}), name='otp_verify'),
     path('delete_account/', AuthViewSet.as_view({'post': 'delete_account'}), name='delete_account_alias'),
+    path('deletion-request/', AuthViewSet.as_view({'get': 'deletion_request', 'post': 'deletion_request'}), name='deletion_request_alias'),
     path('dev-outbox/', AuthViewSet.as_view({'get': 'dev_outbox', 'delete': 'clear_dev_outbox'}), name='dev_outbox'),
     path('social/firebase/', AuthViewSet.as_view({'post': 'social_firebase'}), name='social_firebase'),
     path('social/complete/', AuthViewSet.as_view({'post': 'social_complete'}), name='social_complete'),

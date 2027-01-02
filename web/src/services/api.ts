@@ -501,6 +501,21 @@ class ApiClient {
     return response.data
   }
 
+  async getDeletionRequest() {
+    const response = await this.client.get('/auth/deletion-request/')
+    return response.data
+  }
+
+  async submitDeletionRequest(payload: {
+    reason: string
+    experience_rating: string
+    would_return: string
+    additional_feedback?: string
+  }) {
+    const response = await this.client.post('/auth/deletion-request/', payload)
+    return response.data
+  }
+
   async resendVerification(email?: string) {
     const response = await this.client.post('/auth/resend_verification/', { email })
     return response.data
