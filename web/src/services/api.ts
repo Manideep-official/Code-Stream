@@ -426,6 +426,22 @@ class ApiClient {
     return response.data
   }
 
+  // Student doubts endpoints
+  async getLessonDoubts(lessonId?: number) {
+    const response = await this.client.get('/courses/doubts/', {
+      params: lessonId ? { lesson: lessonId } : undefined,
+    })
+    return response.data
+  }
+
+  async submitLessonDoubt(lessonId: number, question: string) {
+    const response = await this.client.post('/courses/doubts/', {
+      lesson: lessonId,
+      question,
+    })
+    return response.data
+  }
+
   // Local Dev Outbox (DEBUG / LOCAL_MODE only)
   async getDevOutbox(email?: string) {
     const response = await this.client.get('/auth/dev-outbox/', {
@@ -450,6 +466,27 @@ class ApiClient {
       answers,
       time_spent_seconds: timeSpentSeconds,
     })
+    return response.data
+  }
+
+  // Code Playground endpoints (proxied through Django to isolated CompileBox EC2)
+  async getPlaygroundHealth() {
+    const response = await this.client.get('/playground/health/')
+    return response.data
+  }
+
+  async getPlaygroundLanguages() {
+    const response = await this.client.get('/playground/languages/')
+    return response.data
+  }
+
+  async runPlaygroundCode(payload: {
+    language: string
+    code: string
+    stdin?: string
+    timeout_ms?: number
+  }) {
+    const response = await this.client.post('/playground/run/', payload)
     return response.data
   }
 

@@ -14,6 +14,7 @@ from .views import (
     UserProgressViewSet,
     CertificateViewSet,
     CourseEnrollmentViewSet,
+    LessonDoubtViewSet,
 )
 
 # Router for ViewSets
@@ -26,6 +27,7 @@ router.register(r'quizzes', QuizViewSet, basename='quiz')
 router.register(r'progress', UserProgressViewSet, basename='progress')
 router.register(r'certificates', CertificateViewSet, basename='certificate')
 router.register(r'enrollments', CourseEnrollmentViewSet, basename='enrollment')
+router.register(r'doubts', LessonDoubtViewSet, basename='lesson-doubt')
 
 urlpatterns = [
     path('', include(router.urls)),

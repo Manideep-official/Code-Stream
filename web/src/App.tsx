@@ -27,6 +27,7 @@ import { BillingPage } from './pages/settings/BillingPage'
 import { ProfilePage } from './pages/settings/ProfilePage'
 import { SubscriptionSuccessPage } from './pages/subscription/SubscriptionSuccessPage'
 import { PricingPage } from './pages/subscription/PricingPage'
+import { CodePlaygroundPage } from './pages/playground/CodePlaygroundPage'
 import { InfoPage } from './pages/InfoPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { TextLoader } from './components/ui/TextLoader'
@@ -65,6 +66,7 @@ function App() {
                   <Route path="/" element={<MainLayout><HomePage /></MainLayout>} />
                   <Route path="/courses" element={<CourseCatalogPage />} />
                   <Route path="/courses/:slug" element={<CourseDetailPage />} />
+                  <Route path="/playground" element={<CodePlaygroundPage />} />
                   <Route path="/pricing" element={<PricingPage />} />
                   <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
                   <Route path="/register" element={<AuthLayout><RegisterPage /></AuthLayout>} />

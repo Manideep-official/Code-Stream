@@ -35,3 +35,6 @@ admin/frontend/dist
 # Mobile app (keep only package.json for root npm workspace lockfile validation)
 mobile/*
 !mobile/package.json
+
+# Isolated code execution sandbox (deployed on its own separate EC2 instance)
+sandbox

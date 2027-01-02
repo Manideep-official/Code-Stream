@@ -476,7 +476,7 @@ export function HomePage() {
                 {
                   id: 1,
                   name: 'Monthly All-Access',
-                  price: 99,
+                  price: 49,
                   currency: 'INR',
                   interval: 'month',
                   is_popular: false,
@@ -486,7 +486,7 @@ export function HomePage() {
                 {
                   id: 2,
                   name: 'Annual Pro (Save 16%)',
-                  price: 999,
+                  price: 499,
                   currency: 'INR',
                   interval: 'year',
                   is_popular: true,

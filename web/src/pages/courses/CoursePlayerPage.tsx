@@ -25,6 +25,8 @@ import {
   Award,
   Menu,
   PanelLeftOpen,
+  MessageSquare,
+  Send,
 } from 'lucide-react'
 import { formatDuration, formatDurationShort, cn } from '../../lib/utils'
 import toast from 'react-hot-toast'
@@ -109,6 +111,58 @@ export function CoursePlayerPage() {
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({})
   const [quizResult, setQuizResult] = useState<any>(null)
   const [quizLoading, setQuizLoading] = useState(false)
+
+  // Student doubts state
+  const [doubts, setDoubts] = useState<any[]>([])
+  const [doubtText, setDoubtText] = useState('')
+  const [doubtsLoading, setDoubtsLoading] = useState(false)
+  const [doubtSubmitting, setDoubtSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!currentLesson?.id) {
+      setDoubts([])
+      return
+    }
+    let cancelled = false
+    setDoubtsLoading(true)
+    api
+      .getLessonDoubts(currentLesson.id)
+      .then((res) => {
+        if (cancelled) return
+        const items = res?.results || res?.data || (Array.isArray(res) ? res : [])
+        setDoubts(items)
+      })
+      .catch(() => {
+        if (!cancelled) setDoubts([])
+      })
+      .finally(() => {
+        if (!cancelled) setDoubtsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [currentLesson?.id])
+
+  const handleSubmitDoubt = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentLesson?.id) return
+    const trimmed = doubtText.trim()
+    if (trimmed.length < 5) {
+      toast.error('Please describe your doubt in at least 5 characters.')
+      return
+    }
+    setDoubtSubmitting(true)
+    try {
+      const created = await api.submitLessonDoubt(currentLesson.id, trimmed)
+      setDoubts((prev) => [created, ...prev])
+      setDoubtText('')
+      toast.success('Your doubt has been submitted! Our instructor will reply shortly.')
+    } catch {
+      toast.error('Could not submit your doubt. Please try again.')
+    } finally {
+      setDoubtSubmitting(false)
+    }
+  }
 
   const playerRef = useRef<Player | null>(null)
   const videoContainerRef = useRef<HTMLDivElement>(null)
@@ -720,11 +774,14 @@ export function CoursePlayerPage() {
 
                 <Card className="p-4 sm:p-6">
                   <Tabs defaultValue="notes" className="w-full">
-                    <TabsList className="w-full sm:grid sm:grid-cols-4 sm:max-w-xl">
+                    <TabsList className="w-full sm:grid sm:grid-cols-5 sm:max-w-2xl">
                     <TabsTrigger value="notes">Notes</TabsTrigger>
                     <TabsTrigger value="code">Code</TabsTrigger>
                     <TabsTrigger value="resources">Resources</TabsTrigger>
                     <TabsTrigger value="quiz">Quiz {currentLesson?.quiz_id ? '•' : ''}</TabsTrigger>
+                    <TabsTrigger value="doubts">
+                      Doubts {doubts.length > 0 ? `(${doubts.length})` : ''}
+                    </TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="notes" className="mt-6">
@@ -857,6 +914,86 @@ export function CoursePlayerPage() {
                         </div>
                       </div>
                     )}
+                  </TabsContent>
+
+                  <TabsContent value="doubts" className="mt-6 space-y-6">
+                    <form onSubmit={handleSubmitDoubt} className="space-y-3">
+                      <div>
+                        <h3 className="font-bold text-navy-900 text-base flex items-center gap-2">
+                          <MessageSquare className="h-4.5 w-4.5 text-primary-600" />
+                          Ask a Doubt
+                        </h3>
+                        <p className="text-xs text-text-muted mt-0.5">
+                          Stuck on a concept in this lesson? Send your question and track instructor replies here.
+                        </p>
+                      </div>
+                      <textarea
+                        value={doubtText}
+                        onChange={(e) => setDoubtText(e.target.value)}
+                        rows={3}
+                        maxLength={2000}
+                        placeholder="Describe your question clearly (include timestamps or code lines if helpful)..."
+                        className="w-full rounded-xl bg-bg-secondary border border-border-primary px-4 py-3 text-base sm:text-sm text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none resize-y"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-text-muted tabular-nums">
+                          {doubtText.length}/2000
+                        </span>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          isLoading={doubtSubmitting}
+                          disabled={!currentLesson || doubtText.trim().length < 5}
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Submit Doubt
+                        </Button>
+                      </div>
+                    </form>
+
+                    <div className="space-y-3 border-t border-border-primary pt-5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                        Your Questions for This Lesson
+                      </h4>
+                      {doubtsLoading ? (
+                        <p className="text-sm text-text-muted">Loading your questions...</p>
+                      ) : doubts.length === 0 ? (
+                        <p className="text-sm text-text-muted">
+                          You haven&apos;t asked any doubts on this lesson yet.
+                        </p>
+                      ) : (
+                        doubts.map((item) => (
+                          <div
+                            key={item.id}
+                            className="p-4 rounded-xl bg-bg-secondary border border-border-primary space-y-3"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <p className="text-sm font-medium text-text-primary whitespace-pre-wrap break-words flex-1 min-w-0">
+                                {item.question}
+                              </p>
+                              <Badge
+                                variant={item.status === 'answered' ? 'success' : 'warning'}
+                                size="sm"
+                                className="shrink-0"
+                              >
+                                {item.status === 'answered' ? 'Answered' : 'Pending Reply'}
+                              </Badge>
+                            </div>
+                            {item.answer ? (
+                              <div className="p-3 rounded-lg bg-primary-50/70 border border-primary-200/70 text-sm text-navy-900 space-y-1">
+                                <p className="text-xs font-bold text-primary-700">
+                                  {item.answered_by_name || 'Instructor'} replied:
+                                </p>
+                                <p className="whitespace-pre-wrap break-words">{item.answer}</p>
+                              </div>
+                            ) : null}
+                            <p className="text-[11px] font-mono text-text-muted">
+                              Asked {new Date(item.created_at).toLocaleString()}
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </TabsContent>
                 </Tabs>
               </Card>

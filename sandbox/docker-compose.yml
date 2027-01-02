@@ -1,0 +1,57 @@
+# =============================================================================
+# Production Deployment for Thousands of Concurrent Students
+#
+# Quick start:
+#   docker compose up -d --build
+#
+# Scale horizontally across multiple sandbox workers behind Nginx:
+#   docker compose up -d --scale sandbox=4
+# =============================================================================
+services:
+  sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile.slim   # Switch to "Dockerfile" for 25+ languages
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      SANDBOX_BACKEND: "auto"
+      SANDBOX_TMP_DIR: "/sandbox_tmp"
+      TRUST_PROXY: "true"
+      # Set API_KEYS in .env for production!
+    # In-memory tmpfs makes compiling/running student code instant & spares SSDs
+    tmpfs:
+      - /sandbox_tmp:rw,exec,nosuid,nodev,size=1g,mode=1777
+      - /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777
+    # Drop all unnecessary capabilities; disable privilege escalation
+    security_opt:
+      - no-new-privileges:true
+    # Uncomment on hosts supporting user namespaces so bubblewrap (--unshare-all) runs:
+    # security_opt:
+    #   - apparmor=unconfined
+    #   - seccomp=unconfined
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 4G
+          pids: 512
+        reservations:
+          cpus: "1.0"
+          memory: 512M
+    expose:
+      - "8080"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - sandbox
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro

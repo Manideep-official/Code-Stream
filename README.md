@@ -50,6 +50,7 @@ MTS-Courses/
 ├── admin/                    # Isolated private owner-only analytics system
 │   ├── backend/              # Django app (admin_analytics) — 2FA + Excel (.xlsx) export
 │   └── frontend/             # React 19 + Bootstrap 5 + Chart.js dashboard
+├── sandbox/                  # Isolated CompileBox code execution service (separate EC2)
 ├── mobile/                   # React Native app (Expo)
 ├── nginx/
 │   ├── nginx.api-only.conf   # EC2 proxy when web/ is hosted on Cloudflare
@@ -66,7 +67,7 @@ MTS-Courses/
 |---|---|
 | **Backend** | Django 5.2, Django REST Framework, PostgreSQL 16, Redis 7, Celery 5, Gunicorn |
 | **Auth** | SimpleJWT (HS256, rotating refresh tokens), Firebase Auth (Google + Email/Password), Resend SMTP Email OTP |
-| **Billing** | Stripe Checkout, Billing Portal & Webhooks (INR plans: ₹99/mo, ₹999/yr) |
+| **Billing** | Stripe Checkout, Billing Portal & Webhooks (INR plans: ₹49/mo, ₹499/yr) |
 | **Video & Storage** | Bunny.net Storage & CDN (directory token-signed HLS), `video.js` |
 | **Web Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Framer Motion, TanStack Query, Zustand |
 | **Admin Analytics** | Isolated React 19 + Bootstrap 5.3 + Chart.js frontend; email-OTP 2FA backend + `openpyxl` Excel export |
@@ -181,6 +182,33 @@ cd admin/frontend && npm run build
    - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN` (`<project>.firebaseapp.com`), `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`
    - `VITE_STRIPE_PUBLISHABLE_KEY`
 3. Attach your custom subdomain under **Settings → Domains & Routes**, and add the exact frontend subdomain to **Firebase Console → Authentication → Settings → Authorized domains** (and Bunny.net allowed referers if enabled).
+
+### Code Execution Sandbox (Separate EC2 Instance)
+
+The `/playground` code runner proxies authenticated requests through Django (`/api/v1/playground/`) to an isolated **CompileBox** container running on a **separate small EC2 instance** (e.g., `t3.small` or `t3.medium`, same AWS VPC). Untrusted student code never executes on the main API/database server.
+
+1. Launch a second Ubuntu 24.04 EC2 instance in the **same VPC**.
+2. Set its **Security Group** inbound rules to:
+   - SSH `22` → your IP only
+   - Custom TCP `8080` → **main backend EC2 Security Group ID only** *(never `0.0.0.0/0`)*
+3. Install Docker & Docker Compose, copy `sandbox/` onto the instance, and configure `.env`:
+   ```bash
+   cd sandbox
+   cp .env.example .env
+   # Generate a key: python3 -c "import secrets; print(secrets.token_hex(32))"
+   # Set API_KEYS=<generated-key> in sandbox/.env
+   docker compose up -d --build
+   ```
+4. On the **main backend EC2**, add the sandbox's **private VPC IP** and matching key to `.env.aws`:
+   ```env
+   COMPILEBOX_URL=http://<SANDBOX_PRIVATE_IP>:8080
+   COMPILEBOX_API_KEY=<same-generated-key>
+   COMPILEBOX_TIMEOUT_SECONDS=20
+   ```
+5. Restart the backend container:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.aws up -d backend
+   ```
 
 ### Building Individual Images Manually
 

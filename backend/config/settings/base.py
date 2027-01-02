@@ -55,6 +55,9 @@ env = environ.Env(
     FIREBASE_PROJECT_ID=(str, ''),
     FIREBASE_CREDENTIALS_PATH=(str, ''),
     FIREBASE_CREDENTIALS_JSON=(str, ''),
+    COMPILEBOX_URL=(str, ''),
+    COMPILEBOX_API_KEY=(str, ''),
+    COMPILEBOX_TIMEOUT_SECONDS=(int, 20),
     SENTRY_DSN=(str, ''),
 )
 
@@ -93,6 +96,7 @@ INSTALLED_APPS = [
     'courses',
     'media_streaming',
     'core',
+    'playground',
     'admin_analytics',
 ]
 
@@ -201,6 +205,7 @@ REST_FRAMEWORK = {
         'user': '240/minute',
         'auth': '15/minute',
         'stream': '30/minute',
+        'playground': '30/minute',
     },
 }
 
@@ -330,6 +335,11 @@ PRIVATE_ANALYTICS_SESSION_TTL_SECONDS = env('PRIVATE_ANALYTICS_SESSION_TTL_SECON
 FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID')
 FIREBASE_CREDENTIALS_PATH = env('FIREBASE_CREDENTIALS_PATH')
 FIREBASE_CREDENTIALS_JSON = env('FIREBASE_CREDENTIALS_JSON')
+
+# Isolated CompileBox Code Execution Sandbox (separate EC2 in private VPC)
+COMPILEBOX_URL = env('COMPILEBOX_URL')
+COMPILEBOX_API_KEY = env('COMPILEBOX_API_KEY')
+COMPILEBOX_TIMEOUT_SECONDS = env('COMPILEBOX_TIMEOUT_SECONDS')
 
 # DRF Spectacular
 SPECTACULAR_SETTINGS = {

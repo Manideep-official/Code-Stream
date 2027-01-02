@@ -198,6 +198,68 @@ export function BillingPage() {
           </div>
         </Card>
 
+        {/* Payment Status Summary Box */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {(() => {
+            const paymentState = !subscription
+              ? { label: 'Unpaid / Free', tone: 'ghost' as const, dot: 'bg-text-muted', note: 'No active billing cycle' }
+              : subscription.status === 'active'
+                ? { label: 'Paid', tone: 'success' as const, dot: 'bg-success-500', note: subscription.cancel_at_period_end ? 'Auto-renew disabled' : 'Payment confirmed' }
+                : subscription.status === 'trialing'
+                  ? { label: 'Trial Active', tone: 'warning' as const, dot: 'bg-warning-500', note: 'Billing starts after trial' }
+                  : subscription.status === 'past_due'
+                    ? { label: 'Past Due', tone: 'error' as const, dot: 'bg-error-500', note: 'Payment action required' }
+                    : { label: subscription.status_display || subscription.status, tone: 'error' as const, dot: 'bg-error-500', note: 'Check billing details' }
+
+            const latestRef = history[0]?.stripe_subscription_id || events[0]?.event_type_display || '—'
+            return (
+              <>
+                <Card className="p-4 flex flex-col justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Payment Status</p>
+                  <div className="flex items-center gap-2">
+                    <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', paymentState.dot)} aria-hidden="true" />
+                    <Badge variant={paymentState.tone}>{paymentState.label}</Badge>
+                  </div>
+                  <p className="text-xs text-text-muted">{paymentState.note}</p>
+                </Card>
+                <Card className="p-4 flex flex-col justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Current Charge</p>
+                  <p className="font-display text-2xl font-bold text-text-primary">
+                    {subscription?.plan
+                      ? formatPrice(Number(subscription.plan.price), subscription.plan.currency || 'INR')
+                      : '₹0'}
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    {subscription?.plan
+                      ? `Billed per ${subscription.plan.interval === 'year' ? 'year' : 'month'}`
+                      : 'Plans start at ₹49/mo'}
+                  </p>
+                </Card>
+                <Card className="p-4 flex flex-col justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                    {subscription?.cancel_at_period_end ? 'Access Until' : 'Next Renewal'}
+                  </p>
+                  <p className="font-display text-lg font-bold text-text-primary">
+                    {subscription?.current_period_end ? formatDate(subscription.current_period_end) : '—'}
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    {subscription?.days_remaining != null ? `${subscription.days_remaining} day(s) remaining` : 'No upcoming charge'}
+                  </p>
+                </Card>
+                <Card className="p-4 flex flex-col justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Latest Reference</p>
+                  <p className="font-mono text-xs font-semibold text-text-primary truncate" title={String(latestRef)}>
+                    {String(latestRef)}
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    {history.length} invoice{history.length === 1 ? '' : 's'} recorded
+                  </p>
+                </Card>
+              </>
+            )
+          })()}
+        </div>
+
         {/* Available Plans */}
         <div>
           <h2 className="font-display text-2xl font-bold text-text-primary mb-4">All-Access Plans</h2>

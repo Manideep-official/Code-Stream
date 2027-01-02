@@ -1,0 +1,53 @@
+# =============================================================================
+# CompileBox Unified Multi-Language Sandbox (Ultra-Slim Core Image)
+# ~450MB vs full image: Python, JS, TS (Node 22+), C, C++, Java, Go, Rust,
+# SQL, Bash, PHP, Ruby, Lua, Perl, AWK
+# =============================================================================
+FROM node:22-bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=8080 \
+    SANDBOX_BACKEND=auto \
+    SANDBOX_TMP_DIR=/sandbox_tmp \
+    GOCACHE=/tmp/go-cache \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      bubblewrap \
+      util-linux \
+      gcc \
+      g++ \
+      python3 \
+      openjdk-17-jdk-headless \
+      golang-go \
+      rustc \
+      sqlite3 \
+      php-cli \
+      ruby \
+      lua5.4 \
+      perl \
+      gawk \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /tmp/go-cache /sandbox_tmp \
+    && chmod 1777 /tmp/go-cache
+
+RUN groupadd -r sandbox && useradd -r -g sandbox -d /app -s /usr/sbin/nologin sandbox \
+    && chown -R sandbox:sandbox /sandbox_tmp
+
+WORKDIR /app
+COPY package.json test.html ./
+COPY src ./src
+COPY scripts ./scripts
+RUN chmod +x /app/scripts/sandbox-exec.sh && chown -R sandbox:sandbox /app
+
+USER sandbox
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8080/api/v1/health || exit 1
+
+CMD ["node", "src/server.js"]

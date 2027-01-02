@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from .models import (
     Course, Module, Lesson, LessonResource,
-    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment
+    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment, LessonDoubt,
 )
 from .serializers import (
     CourseListSerializer, CourseDetailSerializer,
@@ -23,6 +23,7 @@ from .serializers import (
     LessonResourceSerializer,
     QuizSerializer, QuizDetailSerializer, QuizAttemptSerializer, QuizSubmitSerializer,
     UserProgressSerializer, CertificateSerializer, CourseEnrollmentSerializer,
+    LessonDoubtSerializer,
 )
 from subscriptions.permissions import HasActiveSubscriptionOrPreview
 from media_streaming.views import StreamRateThrottle
@@ -36,7 +37,7 @@ class CourseViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Course.objects.filter(is_published=True)
     permission_classes = [permissions.AllowAny]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ['title', 'description', 'language', 'tags']
+    search_fields = ['title', 'short_description', 'description', 'language', 'level', 'tags', 'instructor__first_name', 'instructor__last_name']
     ordering_fields = ['created_at', 'published_at', 'title', 'level']
     ordering = ['-published_at', '-created_at']
     lookup_field = 'slug'
@@ -47,6 +48,21 @@ class CourseViewSet(viewsets.ReadOnlyModelViewSet):
             .select_related('instructor')
             .prefetch_related('modules')
         )
+
+        # Safe case-insensitive fallback filter for partial search across key fields
+        raw_search = (self.request.query_params.get('search') or '').strip()
+        if raw_search:
+            from django.db.models import Q
+            queryset = queryset.filter(
+                Q(title__icontains=raw_search)
+                | Q(short_description__icontains=raw_search)
+                | Q(description__icontains=raw_search)
+                | Q(language__icontains=raw_search)
+                | Q(level__icontains=raw_search)
+                | Q(slug__icontains=raw_search)
+                | Q(instructor__first_name__icontains=raw_search)
+                | Q(instructor__last_name__icontains=raw_search)
+            )
 
         language = self.request.query_params.get('language')
         if language:
@@ -606,6 +622,28 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
                 'success': True,
                 'data': {'valid': False, 'message': 'Certificate not found or revoked'}
             })
+
+
+class LessonDoubtViewSet(viewsets.ModelViewSet):
+    """Students submit and track doubts on lessons; instructors reply in Django Admin."""
+
+    serializer_class = LessonDoubtSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        queryset = (
+            LessonDoubt.objects.filter(user=self.request.user)
+            .select_related('user', 'lesson', 'lesson__module__course', 'answered_by')
+            .order_by('-created_at')
+        )
+        lesson_id = self.request.query_params.get('lesson')
+        if lesson_id:
+            queryset = queryset.filter(lesson_id=lesson_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
 class CourseEnrollmentViewSet(viewsets.ReadOnlyModelViewSet):

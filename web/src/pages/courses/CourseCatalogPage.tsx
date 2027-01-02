@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -9,7 +9,7 @@ import { AppShell } from '../../components/layout'
 import { api, queryKeys } from '../../services/api'
 import { useAuthStore } from '../../store'
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronDown, Search, PlayCircle, Clock, CheckCircle } from 'lucide-react'
+import { BookOpen, ChevronDown, Search, PlayCircle, Clock, CheckCircle, X } from 'lucide-react'
 import { formatDurationShort, cn } from '../../lib/utils'
 
 const languages = ['Python', 'JavaScript', 'TypeScript', 'Java', 'C', 'C++', 'Go', 'Rust', 'Full Stack', 'DevOps', 'DSA', 'Systems']
@@ -19,20 +19,38 @@ export function CourseCatalogPage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') || ''
+  const [searchInput, setSearchInput] = useState(search)
   const selectedLanguage = searchParams.get('language') || ''
   const selectedLevel = searchParams.get('level') || ''
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [page, setPage] = useState(1)
 
+  useEffect(() => {
+    setSearchInput(search)
+  }, [search])
+
+  useEffect(() => {
+    const trimmed = searchInput.trim()
+    if (trimmed === search.trim()) return
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams)
+      if (trimmed) next.set('search', trimmed)
+      else next.delete('search')
+      setPage(1)
+      setSearchParams(next, { replace: true })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchInput, search, searchParams, setSearchParams])
+
   const params = {
-    search: search || undefined,
+    search: search.trim() || undefined,
     language: selectedLanguage || undefined,
     level: selectedLevel?.toLowerCase() || undefined,
     page,
     page_size: 20,
   }
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: queryKeys.courses.list(params),
     queryFn: () => api.getCourses(params),
     placeholderData: (previousData) => previousData,
@@ -47,11 +65,15 @@ export function CourseCatalogPage() {
   }
 
   const clearAllFilters = () => {
+    setSearchInput('')
     setPage(1)
     setSearchParams(new URLSearchParams(), { replace: true })
   }
 
-  const setSearch = (value: string) => updateFilter('search', value)
+  const setSearch = (value: string) => {
+    setSearchInput(value)
+    if (!value.trim()) updateFilter('search', '')
+  }
   const setSelectedLanguage = (value: string) => updateFilter('language', value)
   const setSelectedLevel = (value: string) => updateFilter('level', value)
 
@@ -79,15 +101,34 @@ export function CourseCatalogPage() {
           <div className="flex flex-col xl:flex-row xl:items-center gap-3 sm:gap-4">
             {/* Search */}
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted pointer-events-none" />
               <input
                 type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    updateFilter('search', searchInput.trim())
+                  }
+                }}
                 placeholder="Search courses..."
-                className="w-full pl-10 pr-4 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
+                aria-label="Search courses"
+                className="w-full pl-10 pr-10 py-2.5 bg-bg-secondary border border-border-primary rounded-lg text-base sm:text-sm text-text-primary placeholder:text-text-muted focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 focus:outline-none"
               />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-tertiary cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
+            {isFetching && !isLoading && (
+              <span className="text-xs font-medium text-primary-600 whitespace-nowrap">Searching...</span>
+            )}
 
             {/* Language Filter */}
             <div className="relative">

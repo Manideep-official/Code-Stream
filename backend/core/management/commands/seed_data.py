@@ -67,7 +67,7 @@ class Command(BaseCommand):
             defaults={
                 'name': 'Monthly All-Access',
                 'interval': SubscriptionPlan.Interval.MONTH,
-                'price': 99.00,
+                'price': 49.00,
                 'currency': 'INR',
                 'description': 'Unlimited OTT access to all courses, modules, quizzes, and certificates.',
                 'features': ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads'],
@@ -79,9 +79,9 @@ class Command(BaseCommand):
         SubscriptionPlan.objects.update_or_create(
             stripe_price_id='price_annual_test_001',
             defaults={
-                'name': 'Annual Pro (Save 16%)',
+                'name': 'Annual Pro (Save 15%)',
                 'interval': SubscriptionPlan.Interval.YEAR,
-                'price': 999.00,
+                'price': 499.00,
                 'currency': 'INR',
                 'description': 'Full-year unlimited access across all languages. Best value.',
                 'features': ['all_courses', 'all_quizzes', 'verified_certificates', 'source_code_downloads', 'priority_support'],

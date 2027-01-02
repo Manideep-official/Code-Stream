@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CompileBox Sandbox — Endpoint Test Harness</title>
+<style>
+  :root {
+    --bg: #0c0f14; --panel: #131822; --panel2: #0f141d; --border: #232c3d;
+    --text: #e6ecf5; --muted: #8b98b0; --accent: #4f9cff; --ok: #2ecc71;
+    --warn: #f5a623; --err: #ff5c6c; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .brand { font-weight: 700; font-size: 14px; letter-spacing: .2px; margin-right: 6px; }
+  .badge { font: 11px var(--mono); padding: 2px 7px; border-radius: 999px; background: #1a2232; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  .badge.ok { color: var(--ok); border-color: #1f5c3a; background: #10261b; }
+  .badge.err { color: var(--err); border-color: #5c1f28; background: #261015; }
+  .badge.warn { color: var(--warn); border-color: #5c431f; background: #261e10; }
+  input, select, textarea, button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  header input { padding: 5px 8px; font: 12px var(--mono); }
+  button { padding: 6px 11px; cursor: pointer; background: #1b2434; transition: background .12s, border-color .12s; white-space: nowrap; }
+  button:hover:not(:disabled) { background: #243147; border-color: #364766; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06111f; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #67aaff; }
+  .layout { display: grid; grid-template-columns: 270px 1fr; height: calc(100vh - 54px); min-height: 540px; }
+  aside { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
+  .aside-top { padding: 10px; border-bottom: 1px solid var(--border); display: grid; gap: 6px; }
+  .aside-top input { width: 100%; padding: 5px 8px; font-size: 12px; }
+  .filter-row { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .lang-list { overflow-y: auto; flex: 1; padding: 6px; }
+  .lang-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; border: 1px solid transparent; }
+  .lang-item:hover { background: #1a2232; }
+  .lang-item.active { background: #172742; border-color: var(--accent); }
+  .lang-item.unavailable { opacity: .5; }
+  .lang-name { font-weight: 500; }
+  .lang-meta { font: 11px var(--mono); color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; background: #4a5568; }
+  .dot.on { background: var(--ok); }
+  main { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; padding: 12px; gap: 10px; }
+  .endpoint-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .endpoint-url { flex: 1; min-width: 220px; font: 12px var(--mono); color: #9fc5ff; background: var(--panel2); padding: 5px 8px; border-radius: 5px; border: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workgrid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; min-height: 0; overflow: hidden; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); background: #151b27; }
+  .card-h .tabs { display: flex; gap: 4px; }
+  .tab { padding: 3px 8px; border-radius: 5px; font-size: 11px; border: 1px solid transparent; background: transparent; color: var(--muted); }
+  .tab.active { background: #202c40; color: var(--text); border-color: var(--border); }
+  textarea.code { flex: 1; width: 100%; border: 0; border-radius: 0; resize: none; padding: 10px; font: 12.5px/1.5 var(--mono); background: #0a0d12; color: #dbe6f7; }
+  .sub-inputs { border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); height: 112px; }
+  .sub-box { background: var(--panel); display: flex; flex-direction: column; }
+  .sub-box label { font-size: 11px; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  .sub-box textarea { flex: 1; border: 0; border-radius: 0; resize: none; padding: 6px 8px; font: 11.5px var(--mono); background: #0a0d12; }
+  pre.out { flex: 1; margin: 0; padding: 10px; overflow: auto; font: 12px/1.5 var(--mono); background: #0a0d12; white-space: pre-wrap; word-break: break-word; }
+  .out-err { color: #ff8e99; }
+  .metrics-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--border); font: 11px var(--mono); color: var(--muted); background: #151b27; }
+  .bottom-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  table.suite { width: 100%; border-collapse: collapse; font: 11.5px var(--mono); }
+  table.suite th, table.suite td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+  .hidden { display: none !important; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; height: auto; }
+    aside { max-height: 220px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .workgrid { grid-template-columns: 1fr; min-height: 600px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">CompileBox Sandbox Test</span>
+  <input id="baseUrl" type="text" style="width:210px" placeholder="http://localhost:8080" title="Sandbox API base URL" />
+  <input id="apiKey" type="password" style="width:140px" placeholder="API Key (optional)" title="X-API-Key header" />
+  <button id="btnConnect">Reconnect</button>
+  <span id="healthBadge" class="badge">disconnected</span>
+  <span id="statsBadge" class="badge">—</span>
+  <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+    <button id="btnTestAll">Test All Available</button>
+    <select id="burstCount" style="padding:4px 6px;font-size:12px">
+      <option value="50">Burst: 50 req</option>
+      <option value="100" selected>Burst: 100 req</option>
+      <option value="200">Burst: 200 req</option>
+    </select>
+    <button id="btnBurst">Load Burst</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="aside-top">
+      <input id="langSearch" type="text" placeholder="Filter languages (py, cpp, sql...)" />
+      <div class="filter-row">
+        <label style="cursor:pointer"><input id="onlyAvail" type="checkbox" /> Available only</label>
+        <span id="langCount" style="margin-left:auto">0/0</span>
+      </div>
+    </div>
+    <div id="langList" class="lang-list"></div>
+  </aside>
+
+  <main>
+    <div class="endpoint-bar">
+      <span class="badge ok">POST</span>
+      <div id="endpointUrl" class="endpoint-url">—</div>
+      <button id="btnCopyUrl">Copy Link</button>
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer">
+        <input id="noCache" type="checkbox" /> Bypass cache
+      </label>
+      <button id="btnRun" class="primary">Run (Ctrl+Enter)</button>
+    </div>
+
+    <div class="workgrid">
+      <section class="card">
+        <div class="card-h">
+          <span id="editorTitle">Source Code</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span id="langVersion" class="lang-meta"></span>
+            <button id="btnStarter" style="padding:2px 7px;font-size:11px">Reset Starter</button>
+          </div>
+        </div>
+        <textarea id="codeInput" class="code" spellcheck="false" placeholder="Select a language on the left..."></textarea>
+        <div class="sub-inputs">
+          <div class="sub-box">
+            <label for="stdinInput">stdin (optional)</label>
+            <textarea id="stdinInput" spellcheck="false" placeholder="Input piped to program..."></textarea>
+          </div>
+          <div class="sub-box">
+            <label for="testsInput">test_cases JSON (optional)</label>
+            <textarea id="testsInput" spellcheck="false" placeholder='[{"input":"","expected_output":"..."}]'></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <div class="tabs">
+            <button class="tab active" data-tab="out">Output</button>
+            <button class="tab" data-tab="json">Raw JSON</button>
+            <button class="tab" data-tab="snippet">cURL / React / Django</button>
+            <button class="tab" data-tab="suite">Batch / Load Report</button>
+          </div>
+          <span id="runStatus" class="badge">idle</span>
+        </div>
+        <pre id="tab-out" class="out">Click "Run" or "Test All Available" to verify endpoints.</pre>
+        <pre id="tab-json" class="out hidden"></pre>
+        <pre id="tab-snippet" class="out hidden"></pre>
+        <div id="tab-suite" class="out hidden" style="padding:0"></div>
+        <div class="metrics-bar">
+          <span id="mRun">run: —</span>
+          <span id="mCompile">compile: —</span>
+          <span id="mQueue">queue: —</span>
+          <span id="mExit">exit: —</span>
+          <span id="mCache" class="badge">cache: —</span>
+          <span id="mBackend" class="badge">backend: —</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="bottom-bar">
+      <span id="hint">Tip: Each language class dashboard in React/Django can link directly to its own <code>/api/v1/run/{language}</code> URL.</span>
+      <span id="reqMeta" class="lang-meta"></span>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const defaultBase = location.protocol.startsWith('http') ? location.origin : 'http://localhost:8080';
+  $('baseUrl').value = localStorage.getItem('cb_base') || defaultBase;
+  $('apiKey').value = localStorage.getItem('cb_key') || '';
+
+  let languages = [];
+  let selected = null;
+  let lastResp = null;
+
+  const base = () => $('baseUrl').value.trim().replace(/\/+$/, '');
+  const headers = (json = false) => {
+    const h = {};
+    if (json) h['Content-Type'] = 'application/json';
+    const k = $('apiKey').value.trim();
+    if (k) h['X-API-Key'] = k;
+    return h;
+  };
+
+  function setTab(name) {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    ['out', 'json', 'snippet', 'suite'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+  }
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+    setTab(b.dataset.tab);
+    if (b.dataset.tab === 'snippet') updateSnippets();
+  }));
+
+  function updateSnippets() {
+    if (!selected) return;
+    const url = `${base()}${selected.endpoint}`;
+    const sample = JSON.stringify({ code: $('codeInput').value, stdin: $('stdinInput').value }, null, 2);
+    const keyHdr = $('apiKey').value.trim() ? `  -H "X-API-Key: <YOUR_KEY>" \\\n` : '';
+    $('tab-snippet').textContent =
+`# cURL (direct per-language endpoint)
+curl -X POST "${url}" \\
+  -H "Content-Type: application/json" \\
+${keyHdr}  -d ${JSON.stringify(JSON.stringify({ code: $('codeInput').value, stdin: $('stdinInput').value }))}
+
+// React (fetch)
+const res = await fetch("${url}", {
+  method: "POST",
+  headers: { "Content-Type": "application/json"${$('apiKey').value.trim() ? ', "X-API-Key": "<KEY>"' : ''} },
+  body: JSON.stringify({ code, stdin }),
+});
+const data = await res.json();
+
+# Django (requests.Session recommended for keep-alive)
+import requests
+resp = requests.post("${url}", json={"code": code, "stdin": stdin}, headers=${$('apiKey').value.trim() ? '{"X-API-Key": "<KEY>"}' : '{}'}, timeout=15)
+result = resp.json()
+
+/* Payload */
+${sample}`;
+  }
+
+  function renderLangs() {
+    const q = $('langSearch').value.trim().toLowerCase();
+    const onlyAvail = $('onlyAvail').checked;
+    const filtered = languages.filter((l) => {
+      if (onlyAvail && !l.available) return false;
+      if (!q) return true;
+      return l.id.includes(q) || l.name.toLowerCase().includes(q) || l.aliases.some((a) => a.includes(q)) || l.category.includes(q);
+    });
+    const availCount = languages.filter((l) => l.available).length;
+    $('langCount').textContent = `${availCount}/${languages.length} ready`;
+
+    const frag = document.createDocumentFragment();
+    for (const lang of filtered) {
+      const div = document.createElement('div');
+      div.className = 'lang-item' + (selected?.id === lang.id ? ' active' : '') + (lang.available ? '' : ' unavailable');
+      div.innerHTML = `<div><span class="dot ${lang.available ? 'on' : ''}"></span><span class="lang-name">${lang.name}</span></div><span class="lang-meta">${lang.id}</span>`;
+      div.onclick = () => selectLang(lang);
+      frag.appendChild(div);
+    }
+    $('langList').innerHTML = '';
+    $('langList').appendChild(frag);
+  }
+
+  function selectLang(lang) {
+    selected = lang;
+    $('editorTitle').textContent = `${lang.name} — ${lang.filename}`;
+    $('langVersion').textContent = lang.available ? (lang.version || 'installed') : 'not installed on host';
+    $('endpointUrl').textContent = `${base()}${lang.endpoint}`;
+    $('codeInput').value = lang.starter || '';
+    $('stdinInput').value = '';
+    $('testsInput').value = '';
+    renderLangs();
+    updateSnippets();
+  }
+
+  async function refreshHealth() {
+    try {
+      const r = await fetch(`${base()}/api/v1/health`, { headers: headers() });
+      const d = await r.json();
+      const hb = $('healthBadge');
+      hb.className = 'badge ok';
+      hb.textContent = `${d.status} • ${d.backend}`;
+      const hitPct = Math.round((d.executor?.result_cache?.hit_rate || 0) * 100);
+      $('statsBadge').textContent = `active:${d.queue.active}/${d.queue.max_concurrent} q:${d.queue.queued} cache:${hitPct}% rss:${d.memory_mb.rss}MB`;
+    } catch {
+      const hb = $('healthBadge');
+      hb.className = 'badge err';
+      hb.textContent = 'unreachable';
+      $('statsBadge').textContent = '—';
+    }
+  }
+
+  async function loadLanguages() {
+    localStorage.setItem('cb_base', base());
+    localStorage.setItem('cb_key', $('apiKey').value.trim());
+    await refreshHealth();
+    try {
+      const r = await fetch(`${base()}/api/v1/languages`, { headers: headers() });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || 'Failed to load languages');
+      languages = d.languages || [];
+      const firstAvail = languages.find((l) => l.available) || languages[0];
+      if (!selected && firstAvail) selectLang(firstAvail);
+      else if (selected) {
+        const fresh = languages.find((l) => l.id === selected.id);
+        if (fresh) selected = fresh;
+      }
+      renderLangs();
+    } catch (e) {
+      $('tab-out').textContent = `Error connecting to ${base()}: ${e.message}`;
+    }
+  }
+
+  async function runCurrent() {
+    if (!selected) return;
+    setTab('out');
+    $('btnRun').disabled = true;
+    $('runStatus').className = 'badge warn';
+    $('runStatus').textContent = 'running...';
+
+    const payload = {
+      code: $('codeInput').value,
+      stdin: $('stdinInput').value,
+      no_cache: $('noCache').checked,
+    };
+    const tcRaw = $('testsInput').value.trim();
+    if (tcRaw) {
+      try { payload.test_cases = JSON.parse(tcRaw); }
+      catch (e) {
+        $('tab-out').textContent = 'Invalid test_cases JSON: ' + e.message;
+        $('runStatus').className = 'badge err';
+        $('runStatus').textContent = 'bad input';
+        $('btnRun').disabled = false;
+        return;
+      }
+    }
+
+    const t0 = performance.now();
+    try {
+      const r = await fetch(`${base()}${selected.endpoint}`, {
+        method: 'POST',
+        headers: headers(true),
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      lastResp = data;
+      const wall = Math.round(performance.now() - t0);
+
+      $('tab-json').textContent = JSON.stringify(data, null, 2);
+      const outEl = $('tab-out');
+      outEl.innerHTML = '';
+
+      if (data.results && Array.isArray(data.results)) {
+        const lines = [`Auto-grade: ${data.passed}/${data.total} passed (${data.score}%)`];
+        for (const tc of data.results) {
+          lines.push(`  #${tc.index + 1} [${tc.status}] ${tc.run_time_ms}ms` + (tc.hidden ? ' (hidden)' : `\n     expected: ${JSON.stringify(tc.expected_output)}\n     actual:   ${JSON.stringify(tc.actual_output)}`));
+        }
+        outEl.textContent = lines.join('\n');
+      } else {
+        let text = '';
+        if (data.stdout) text += data.stdout;
+        if (data.stderr) text += (text ? '\n--- stderr ---\n' : '') + data.stderr;
+        if (data.error && !data.stderr) text += `ERROR (${data.code || r.status}): ${data.error}`;
+        outEl.textContent = text || '(no output)';
+        outEl.classList.toggle('out-err', !data.ok);
+      }
+
+      const st = data.status || (r.ok ? 'ok' : 'error');
+      $('runStatus').className = 'badge ' + ((data.ok && (st === 'ok' || st === 'accepted')) ? 'ok' : 'err');
+      $('runStatus').textContent = st;
+      $('mRun').textContent = `run: ${data.run_time_ms ?? '—'}ms (rtt ${wall}ms)`;
+      $('mCompile').textContent = `compile: ${data.compile_time_ms ?? 0}ms${data.compile_cache_hit ? ' (bin-hit)' : ''}`;
+      $('mQueue').textContent = `queue: ${data.queue_wait_ms ?? 0}ms`;
+      $('mExit').textContent = `exit: ${data.exit_code ?? '—'}`;
+      $('mCache').textContent = `cache: ${r.headers.get('X-Cache') || (data.cached ? 'HIT' : 'MISS')}`;
+      $('mBackend').textContent = `backend: ${data.backend || '—'}`;
+      $('reqMeta').textContent = `req_id: ${data.request_id || r.headers.get('X-Request-Id') || '—'}`;
+      refreshHealth();
+    } catch (e) {
+      $('tab-out').textContent = `Network error: ${e.message}`;
+      $('runStatus').className = 'badge err';
+      $('runStatus').textContent = 'error';
+    } finally {
+      $('btnRun').disabled = false;
+    }
+  }
+
+  async function testAllAvailable() {
+    const avail = languages.filter((l) => l.available);
+    if (!avail.length) return;
+    setTab('suite');
+    $('btnTestAll').disabled = true;
+    const container = $('tab-suite');
+    container.innerHTML = `<table class="suite"><thead><tr><th>Language</th><th>Endpoint</th><th>Status</th><th>Compile</th><th>Run</th><th>Cache</th><th>Output</th></tr></thead><tbody id="suiteBody"></tbody></table>`;
+    const body = $('suiteBody');
+    let okCount = 0;
+
+    for (const lang of avail) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${lang.name}</td><td>${lang.endpoint}</td><td class="badge warn">testing</td><td>—</td><td>—</td><td>—</td><td></td>`;
+      body.appendChild(tr);
+      try {
+        const r = await fetch(`${base()}${lang.endpoint}`, {
+          method: 'POST',
+          headers: headers(true),
+          body: JSON.stringify({ code: lang.starter, no_cache: true }),
+        });
+        const d = await r.json();
+        const pass = Boolean(d.ok);
+        if (pass) okCount++;
+        const preview = (d.stdout || d.stderr || d.error || '').replace(/\s+/g, ' ').slice(0, 60);
+        tr.children[2].className = pass ? 'badge ok' : 'badge err';
+        tr.children[2].textContent = d.status || (pass ? 'ok' : 'fail');
+        tr.children[3].textContent = `${d.compile_time_ms ?? 0}ms`;
+        tr.children[4].textContent = `${d.run_time_ms ?? 0}ms`;
+        tr.children[5].textContent = d.cached ? 'HIT' : (d.compile_cache_hit ? 'BIN' : 'MISS');
+        tr.children[6].textContent = preview;
+      } catch (e) {
+        tr.children[2].className = 'badge err';
+        tr.children[2].textContent = 'net_err';
+        tr.children[6].textContent = e.message;
+      }
+    }
+    const summary = document.createElement('div');
+    summary.style.cssText = 'padding:8px 10px;font:12px var(--mono);color:var(--ok)';
+    summary.textContent = `Completed: ${okCount}/${avail.length} available languages passed.`;
+    container.prepend(summary);
+    $('btnTestAll').disabled = false;
+    refreshHealth();
+  }
+
+  async function runBurst() {
+    if (!selected || !selected.available) return;
+    const count = Number($('burstCount').value) || 100;
+    setTab('suite');
+    $('btnBurst').disabled = true;
+    $('tab-suite').innerHTML = `<div style="padding:12px;font:12px var(--mono)">Firing ${count} concurrent requests to ${selected.endpoint} ...</div>`;
+    const payload = JSON.stringify({ code: $('codeInput').value || selected.starter });
+    const t0 = performance.now();
+    let ok = 0, fail = 0, hits = 0, coalesced = 0, limited = 0;
+    const latencies = [];
+
+    await Promise.all(Array.from({ length: count }, async () => {
+      const s = performance.now();
+      try {
+        const r = await fetch(`${base()}${selected.endpoint}`, { method: 'POST', headers: headers(true), body: payload });
+        const cache = r.headers.get('X-Cache');
+        if (cache === 'HIT') hits++;
+        if (cache === 'COALESCED') coalesced++;
+        if (r.status === 429) limited++;
+        const d = await r.json();
+        if (d.ok) ok++; else fail++;
+      } catch { fail++; }
+      latencies.push(performance.now() - s);
+    }));
+
+    const totalMs = Math.round(performance.now() - t0);
+    latencies.sort((a, b) => a - b);
+    const pct = (p) => Math.round(latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * p))] || 0);
+    const rps = Math.round((count / Math.max(totalMs, 1)) * 1000);
+    $('tab-suite').innerHTML =
+      `<div style="padding:12px;font:12px/1.7 var(--mono)">` +
+      `<strong>Burst Load Test Result (${count} concurrent → ${selected.endpoint})</strong><br>` +
+      `Total time: ${totalMs}ms  |  Throughput: ~${rps} req/s<br>` +
+      `Succeeded: ${ok}  |  Failed: ${fail}  |  Rate-limited (429): ${limited}<br>` +
+      `Cache HIT: ${hits}  |  Coalesced (single-flight): ${coalesced}<br>` +
+      `Latency: p50=${pct(0.5)}ms  p95=${pct(0.95)}ms  p99=${pct(0.99)}ms  max=${pct(1)}ms` +
+      `</div>`;
+    $('btnBurst').disabled = false;
+    refreshHealth();
+  }
+
+  // Events
+  $('btnConnect').onclick = loadLanguages;
+  $('btnRun').onclick = runCurrent;
+  $('btnStarter').onclick = () => { if (selected) $('codeInput').value = selected.starter; };
+  $('btnCopyUrl').onclick = async () => {
+    try { await navigator.clipboard.writeText($('endpointUrl').textContent); $('btnCopyUrl').textContent = 'Copied!'; setTimeout(() => ($('btnCopyUrl').textContent = 'Copy Link'), 1200); } catch {}
+  };
+  $('btnTestAll').onclick = testAllAvailable;
+  $('btnBurst').onclick = runBurst;
+  $('langSearch').oninput = renderLangs;
+  $('onlyAvail').onchange = renderLangs;
+  $('codeInput').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCurrent(); }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = e.target.selectionStart, end = e.target.selectionEnd;
+      e.target.value = e.target.value.slice(0, s) + '    ' + e.target.value.slice(end);
+      e.target.selectionStart = e.target.selectionEnd = s + 4;
+    }
+  });
+
+  loadLanguages();
+})();
+</script>
+</body>
+</html>

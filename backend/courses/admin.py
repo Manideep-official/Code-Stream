@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (
     Course, Module, Lesson, LessonResource,
-    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment
+    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment, LessonDoubt,
 )
 
 
@@ -210,3 +210,30 @@ class CourseEnrollmentAdmin(admin.ModelAdmin):
     raw_id_fields = ['user', 'course']
     readonly_fields = ['user', 'course', 'enrolled_at', 'completed_at', 'last_accessed_at', 'lessons_completed', 'total_lessons', 'completion_percentage']
     ordering = ['-enrolled_at']
+
+
+@admin.register(LessonDoubt)
+class LessonDoubtAdmin(admin.ModelAdmin):
+    list_display = ['short_question', 'user', 'lesson', 'status', 'answered_by', 'created_at']
+    list_filter = ['status', 'lesson__module__course']
+    search_fields = ['question', 'answer', 'user__email', 'lesson__title']
+    raw_id_fields = ['user', 'lesson', 'answered_by']
+    readonly_fields = ['created_at', 'updated_at', 'answered_at']
+    ordering = ['status', '-created_at']
+
+    def short_question(self, obj):
+        return (obj.question[:60] + '…') if len(obj.question) > 60 else obj.question
+    short_question.short_description = _('Question')
+
+    def save_model(self, request, obj, form, change):
+        from django.utils import timezone
+        if obj.answer and obj.answer.strip():
+            obj.status = LessonDoubt.Status.ANSWERED
+            if not obj.answered_by:
+                obj.answered_by = request.user
+            if not obj.answered_at:
+                obj.answered_at = timezone.now()
+        else:
+            obj.status = LessonDoubt.Status.OPEN
+            obj.answered_at = None
+        super().save_model(request, obj, form, change)

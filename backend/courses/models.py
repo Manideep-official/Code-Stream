@@ -575,3 +575,53 @@ class CourseEnrollment(models.Model):
             'lessons_completed', 'total_lessons',
             'completion_percentage', 'completed_at', 'updated_at',
         ])
+
+
+class LessonDoubt(models.Model):
+    """Student Q&A / doubt submitted on a lesson, answerable via Django Admin."""
+
+    class Status(models.TextChoices):
+        OPEN = 'open', _('Pending Reply')
+        ANSWERED = 'answered', _('Answered')
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='lesson_doubts',
+    )
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+        related_name='doubts',
+    )
+    question = models.TextField(max_length=2000)
+    answer = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='answered_doubts',
+    )
+    answered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'lesson_doubts'
+        verbose_name = _('lesson doubt')
+        verbose_name_plural = _('lesson doubts')
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'lesson', '-created_at']),
+            models.Index(fields=['status', '-created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.user} on {self.lesson} ({self.status})"

@@ -168,6 +168,16 @@ export function PricingPage() {
                 <Card key={i} className="animate-pulse h-80 p-8" />
               ))}
             </div>
+          ) : plans.length === 0 ? (
+            <Card className="p-8 text-center mb-16 max-w-xl mx-auto">
+              <h3 className="text-xl font-bold text-navy-900 mb-2">Membership plans are being refreshed</h3>
+              <p className="text-sm text-text-muted mb-5">
+                Plans start at ₹49/month for unlimited access. Please check back shortly or contact support.
+              </p>
+              <Button variant="outline" onClick={() => window.location.reload()}>
+                Retry Loading Plans
+              </Button>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-20 pt-4">
               {plans.map((plan: any) => {

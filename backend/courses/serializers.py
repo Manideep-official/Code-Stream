@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (
     Course, Module, Lesson, LessonResource,
-    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment
+    Quiz, QuizAttempt, UserProgress, Certificate, CourseEnrollment, LessonDoubt,
 )
 
 
@@ -354,3 +354,36 @@ class CourseEnrollmentSerializer(serializers.ModelSerializer):
             'completion_percentage',
         ]
         read_only_fields = fields
+
+
+class LessonDoubtSerializer(serializers.ModelSerializer):
+    """Serializer for student doubts/questions on a lesson."""
+
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    lesson_title = serializers.CharField(source='lesson.title', read_only=True)
+    course_title = serializers.CharField(source='lesson.module.course.title', read_only=True)
+    answered_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LessonDoubt
+        fields = [
+            'id', 'lesson', 'lesson_title', 'course_title', 'user_name',
+            'question', 'answer', 'status', 'answered_by_name',
+            'answered_at', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'lesson_title', 'course_title', 'user_name',
+            'answer', 'status', 'answered_by_name', 'answered_at',
+            'created_at', 'updated_at',
+        ]
+
+    def get_answered_by_name(self, obj):
+        if not obj.answered_by:
+            return None
+        return obj.answered_by.get_full_name() or 'Instructor'
+
+    def validate_question(self, value):
+        cleaned = (value or '').strip()
+        if len(cleaned) < 5:
+            raise serializers.ValidationError('Please describe your doubt in at least 5 characters.')
+        return cleaned

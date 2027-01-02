@@ -147,7 +147,7 @@ export function Header() {
       items.push({
         id: 'upgrade-plan',
         title: 'Unlock full library',
-        body: 'Explore Monthly (₹99) or Annual (₹999) plans',
+        body: 'Explore Monthly (₹49) or Annual (₹499) plans',
         time: 'New',
         unread: true,
         tone: 'sky',

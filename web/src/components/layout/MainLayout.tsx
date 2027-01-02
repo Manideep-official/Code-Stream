@@ -22,6 +22,7 @@ import {
   Award,
   User,
   Compass,
+  Terminal,
   Sparkles,
   LogOut,
 } from 'lucide-react'
@@ -236,6 +237,7 @@ function DashboardSidebar({
 
   const exploreNav = [
     { name: 'Browse Catalog', href: '/courses', icon: Compass },
+    { name: 'Code Playground', href: '/playground', icon: Terminal },
     { name: 'Pricing', href: '/pricing', icon: Sparkles },
   ]
 
@@ -251,6 +253,7 @@ function DashboardSidebar({
     if (href === '/dashboard') return location.pathname === '/dashboard'
     if (href === '/settings') return location.pathname === '/settings'
     if (href === '/courses') return location.pathname.startsWith('/courses')
+    if (href === '/playground') return location.pathname.startsWith('/playground')
     if (href === '/pricing') {
       return (
         location.pathname.startsWith('/pricing') ||
